@@ -2,15 +2,22 @@ import { Hono } from 'hono';
 
 export type Env = {
   ASSETS: Fetcher;
+  DB: D1Database;
 };
 
 const VERSION = '0.1.0';
 
 const app = new Hono<{ Bindings: Env }>();
 
-app.get('/health', (c) => {
-  // dbOk becomes a real D1 check in M1; until then the field is absent.
-  return c.json({ ok: true, version: VERSION });
+app.get('/health', async (c) => {
+  let dbOk = false;
+  try {
+    await c.env.DB.prepare('SELECT 1').first();
+    dbOk = true;
+  } catch (err) {
+    console.error(JSON.stringify({ level: 'error', message: `health db check: ${String(err)}` }));
+  }
+  return c.json({ ok: true, version: VERSION, dbOk });
 });
 
 app.notFound((c) =>

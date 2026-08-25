@@ -4,6 +4,14 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-08-01",
   "account_id": "798b362229e56462ac54b192682d3177",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "planner-db",
+      "database_id": "bae9fcd7-f988-4736-9d07-66780413ff52",
+      "migrations_dir": "migrations"
+    }
+  ],
   "assets": {
     "directory": "./web/dist",
     "binding": "ASSETS",
