@@ -1,0 +1,270 @@
+# Roadmap — What's Next
+
+Where the planner stands after v1.0.0, and what's worth building next. Ordered by
+**value per unit of effort**, not by what's most fun to build.
+
+Companion docs: [FEATURES.md](FEATURES.md) (what it does today) ·
+[DESIGN.md](DESIGN.md) (how it looks, and its rough edges) ·
+[telegram-planner-spec.md](telegram-planner-spec.md) (how it's built).
+
+---
+
+## 0. Honest baseline (measured, 2026-08-25)
+
+| Metric | Today | Verdict |
+|---|---|---|
+| API response (warm, incl. DB check) | **~85–90 ms** | Good. Most of it is network RTT to the edge. |
+| Cold Worker start | single-digit ms | Non-issue — this is why we chose Workers. |
+| App shell HTML | 537 bytes | Trivial. |
+| JS bundle | **294 KB raw / 92 KB gzipped** | The main weight. ~1.5–2 s to first paint on slow mobile data. |
+| CSS bundle | 17 KB / 4 KB gzipped | Fine. |
+| Requests on cold open | 2 sequential (`/api/me`, then the tab's list) | Each shows a skeleton first. |
+| DB writes per API request | **1, always** | The biggest structural inefficiency — see §1.1. |
+| Tests | 55 passing | Solid foundation for refactoring safely. |
+
+**The honest summary:** the backend is fast and the architecture is sound. What makes
+the app *feel* slower than it is: (a) every cold open shows loading skeletons before
+showing content, (b) the JS bundle is bigger than it needs to be, and (c) every request
+does a database write it usually doesn't need to.
+
+---
+
+## 1. Wave 1 — Speed & smoothness
+
+Highest impact, lowest risk. This is where I'd start. Estimated total: **1–2 days.**
+
+### 1.1 Stop writing to the database on every read ⭐ *biggest single win*
+
+**Problem:** [src/auth/middleware.ts](src/auth/middleware.ts) calls `upsertTelegramUser`
+on **every** API request — so loading a task list performs a database *write* to refresh
+`last_seen_at`. Writes are slower than reads, and they're the scarcer resource on D1's
+free tier (100k/day vs 5M reads).
+
+**Fix:** look the user up read-only; only write when something actually changed (name,
+username) or `last_seen_at` is more than ~1 hour stale. Falls back to the current
+insert-on-conflict path for genuinely new users.
+
+**Expected:** 20–40 ms off every single API call, and a ~10× drop in daily writes.
+**Effort:** ~1 hour. Existing tenancy and auth tests cover the regression risk.
+
+### 1.2 Persist the query cache — the app opens with content, not skeletons ⭐
+
+**Problem:** every time you open the Mini App, TanStack Query starts empty, so you see
+shimmering skeletons for ~200–400 ms before anything appears. For an app you open ten
+times a day, this is *the* thing that makes it feel slow.
+
+**Fix:** add `@tanstack/query-sync-storage-persister` + `PersistQueryClientProvider`
+(localStorage). The app then renders your last-known inbox/tasks **instantly** on open
+and quietly revalidates behind them.
+
+**Expected:** perceived open time goes from "loading…" to instant. Biggest felt
+improvement in the whole list.
+**Effort:** ~1 hour, ~3 KB added to the bundle. Set `maxAge` to ~24 h so stale data
+never lingers.
+
+### 1.3 Fix the cache-nuking on convert
+
+**Problem:** [web/src/api/hooks.ts:224](web/src/api/hooks.ts) calls
+`qc.invalidateQueries()` with no arguments in `useConvertInbox` — invalidating
+*everything*, triggering a refetch storm after every conversion.
+
+**Fix:** invalidate the four keys that actually changed (`inbox`, `tasks`, `projects`,
+`me`), matching what every other mutation already does.
+**Effort:** 5 minutes.
+
+### 1.4 Prefetch the adjacent tabs
+
+**Problem:** switching Inbox → Tasks always shows a skeleton on first visit.
+
+**Fix:** after the first tab settles, `queryClient.prefetchQuery` the other two tabs'
+lists. They're small, and the user will almost certainly visit them.
+**Effort:** ~30 min. Combined with 1.2, tab switching becomes instant.
+
+### 1.5 Shrink the bundle
+
+Current 92 KB gzip breaks down roughly as React (~45 KB) + TanStack Query (~13 KB) +
+React Router (~20 KB) + app code (~14 KB).
+
+- **Drop `react-router-dom`** (~20 KB) — the app has four routes and already uses hash
+  routing. A ~40-line `useHash()` hook replaces it entirely. Best size-to-effort ratio.
+- **Preload the JS** from the HTML shell (`<link rel="modulepreload">`) so it starts
+  downloading before the parser reaches the script tag.
+- Optional: code-split the project detail route (rarely the first screen).
+
+**Expected:** ~70 KB gzip, meaningfully faster first paint on mobile data.
+**Effort:** 2–3 hours for the router removal.
+
+### 1.6 Collapse the two boot requests into one
+
+`/api/me` (for the tab badge) and the tab's list are sequential. Either embed the counts
+in the list responses, or add a single `/api/bootstrap` returning user + counts + first
+page of inbox. Saves one full round trip on open.
+**Effort:** ~1 hour. Do this *after* 1.2, since persistence may make it unnecessary.
+
+### 1.7 Smoothness details
+
+- **Skeleton → content crossfade** (150 ms) instead of a hard swap, so lists don't "pop."
+- **Debounce the task search** (currently fires a query per keystroke) — 250 ms.
+- **`content-visibility: auto`** on list rows for cheaper scrolling on long lists.
+- **Respect `prefers-reduced-motion`** across all animations.
+
+---
+
+## 2. Wave 2 — Design upgrade
+
+Depends on taste more than engineering. [DESIGN.md §9](DESIGN.md) lists all eleven known
+rough edges; these are the five with the highest visual return.
+
+### 2.1 Replace emoji with a real icon set ⭐
+
+Emoji in the tab bar and buttons render differently on every OS and can't be weighted or
+recolored. A small inline SVG set (~12 icons, stroked, `currentColor`) instantly makes
+the app look designed rather than assembled. **~3 KB, half a day.**
+
+### 2.2 A proper date picker
+
+The native `<input type="date">` looks foreign, especially in dark mode. A custom sheet
+with **Today / Tomorrow / This weekend / Next week / Pick a date** covers ~90% of choices
+in one tap and looks native. High everyday value.
+
+### 2.3 Fix the segmented-control contrast in dark themes
+
+The active option is `card` on a `surface` track — in some Telegram dark themes those are
+nearly the same color, leaving only a shadow to distinguish them. Switch to a tinted
+accent background or an underline indicator.
+
+### 2.4 Unify the destructive-action pattern
+
+Task deletion uses a floating pill above the tab bar; project deletion uses an in-sheet
+button. The in-sheet version is better — standardize on it.
+
+### 2.5 Swipe gestures on task rows
+
+Swipe right to complete, left to delete — the interaction people expect from a mobile
+list, and it removes a tap from the most common action. Pairs well with haptics, which
+are already wired.
+
+### Also worth considering
+
+- Motion on route/tab changes (currently hard cuts).
+- A first-run empty state for the Inbox that actually teaches capture.
+- A collapsed "Done · n" section inside project detail, for consistency with the Tasks tab.
+- Pull-to-refresh (cheap with TanStack Query, and expected on mobile).
+
+---
+
+## 3. Wave 3 — New features
+
+Tiered by value-to-effort. **Tier 1 is where the real daily-use wins are.**
+
+### Tier 1 — small, high daily value
+
+| Feature | Why | Effort |
+|---|---|---|
+| **Settings screen** ⭐ | Timezone and reminder hour currently require editing the database. The API endpoint (`PATCH /api/me`) already exists — this is pure UI. | ~2 h |
+| **Undo for deletes** ⭐ | Deletes are already *soft* — the data is still there. A 5-second "Undone?" toast would make deletion feel safe instead of scary. Needs one small restore endpoint. | ~3 h |
+| **Natural-language due dates** | Typing "call mum tomorrow" and having `tomorrow` become the due date is the single biggest capture-speed upgrade. Parse a small set of phrases (today/tomorrow/mon–sun/next week/in N days). | ~4 h |
+| **`/task` bot command** | Create a task directly from the bot, skipping the inbox round trip, for things you already know are tasks. | ~2 h |
+| **Archive view** | `deleted_at` and `status='archived'` already exist; this is a read-only screen over data you already have. | ~3 h |
+
+### Tier 2 — structural, genuinely useful
+
+| Feature | Why | Effort |
+|---|---|---|
+| **Areas** | The spec's designed-for extension; the full recipe is already written in [README.md](README.md). Groups projects and tasks by life area (Work / Home / Health). | ~1 day |
+| **Subtasks / checklists** | The most-requested planner feature in general. Add `parent_task_id` (nullable) — additive, no rewrite. | ~1 day |
+| **Recurring tasks** | "Every Monday" is a real planner need. Needs a recurrence rule column plus generation logic in the existing cron. Design carefully — recurrence is where planners get complicated. | ~2 days |
+| **Tags / labels** | Cross-cutting organization that doesn't fit the project hierarchy. New table + join table. | ~1 day |
+
+### Tier 3 — bigger bets, do only if the daily habit sticks
+
+- **Weekly review** — a guided Sunday flow over completed/overdue/stale items. The
+  schema already anticipates it. This is the feature that turns a task list into a
+  *system*, but it's only worth it once the daily habit is real.
+- **Habits tracking** — `habits` + `habit_entries` tables were designed for.
+- **Calendar view** — month grid of due dates.
+- **Global search** across inbox, tasks, and projects at once.
+- **Smart digest** — instead of a flat list, lead with the one thing that matters most
+  today.
+
+---
+
+## 4. Wave 4 — Reliability & operations
+
+Unglamorous, but this is what keeps a personal tool alive for years.
+
+### 4.1 Automated backups ⭐
+
+Right now backups depend on you remembering a weekly command. Add a **weekly cron** that
+runs `d1 export` and pushes it somewhere durable (R2 has a free tier, or email it to
+yourself). An export you never take is not a backup.
+**Effort:** ~3 h. Highest-value item in this section.
+
+### 4.2 Error visibility
+
+Errors currently land in Worker logs that nobody reads. A cheap fix: on an unhandled
+error, have the bot send *you* a short message. You'd know about breakage before you
+notice it as weird behavior.
+**Effort:** ~2 h.
+
+### 4.3 A staging habit
+
+Both environments exist but development has been going straight to production. Adopt:
+deploy to `--env dev`, check on your phone via @lilplanner_dev_bot, then promote.
+**Effort:** free — it's a habit, not code.
+
+### 4.4 Hardening (as usage grows)
+
+- **Rate limiter is per-isolate in memory** — fine for one user, ineffective across
+  many. Move to Durable Objects or KV if the bot ever goes public.
+- **The digest cron scans every user every 15 minutes** — add an index on
+  `(reminders_enabled, reminder_hour)` before this ever matters.
+- **Add an inbox pagination UI** — lists currently fetch `limit=200` with no "load more."
+  Fine for months; not forever.
+- **CI** — run `npm test` on every push (GitHub Actions, free). Cheap insurance now that
+  there are 55 tests worth protecting.
+
+---
+
+## 5. Deliberately *not* recommended
+
+Saying no is part of a plan:
+
+- **Rewriting the stack.** It's fast, free, and tested. Nothing here needs a framework change.
+- **A state management library.** TanStack Query is genuinely enough; adding Redux/Zustand
+  would be pure ceremony.
+- **AI features.** Explicitly out of scope in the spec, and "AI-categorize my inbox" adds
+  latency and unpredictability to the one flow that must be instant.
+- **A web version outside Telegram.** Doubles the auth surface for a second front door
+  you asked not to have.
+- **Drag-and-drop kanban.** The spec flagged it as stretch. It's a lot of fiddly work for
+  a reordering need that a priority field mostly covers already.
+
+---
+
+## 6. Suggested sequence
+
+**Sprint 1 — "make it feel instant" (1–2 days).** Wave 1 items 1.1, 1.2, 1.3, 1.4.
+Four changes, no new features, and the app will feel like a different product.
+
+**Sprint 2 — "make it look designed" (2–3 days).** Icons (2.1), date picker (2.2),
+dark-theme contrast (2.3), plus the settings screen (Tier 1) so the app is
+self-sufficient.
+
+**Sprint 3 — "make it safe and quick to capture" (2–3 days).** Undo (Tier 1),
+natural-language dates (Tier 1), automated backups (4.1), error alerts (4.2).
+
+**Then: live with it for a few weeks.** After that, what to build next won't be a
+guess — the friction you actually hit will name the feature. Areas, subtasks, and
+recurring tasks are all queued up and additive whenever you want them.
+
+---
+
+## 7. Reality check
+
+The most valuable thing in this document isn't any single feature — it's this:
+**the app already does what you asked for, and it works.** Everything above is
+optional. The failure mode for a personal tool isn't missing features, it's building
+so many that the tool stops being used. Sprint 1 is the only part I'd call
+unambiguously worth doing; the rest should be pulled by real friction, not pushed by
+a roadmap.
