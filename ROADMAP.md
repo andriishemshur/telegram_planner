@@ -157,6 +157,74 @@ are already wired.
 
 Tiered by value-to-effort. **Tier 1 is where the real daily-use wins are.**
 
+### 3.0 Personalized home dashboard ⭐⭐ *— user-requested, do this first*
+
+Real feedback from a friend testing the app: the thing they wanted most was a **home
+screen tuned to "what do I do right now,"** not a flat task list they have to filter
+themselves — separate views for what's due today, what's overdue, and quick
+5–15-minute wins that fit into a spare moment. They flagged it as "maybe unnecessary"
+but "much more convenient" — that's the exact texture of feedback worth listening to:
+not a nice-to-have feature request, a description of the friction they actually hit.
+
+This is also the single strongest idea across the whole roadmap — stronger than my own
+Tier 3 "smart digest" sketch below, which this supersedes (a persistent screen beats a
+one-off message). **Recommend promoting this above the rest of Tier 1.**
+
+**What it looks like:** a new **Home** tab (first tab, replacing the current
+"land on Inbox" default) with three or four sections, most-urgent first:
+
+```
+🔴 Overdue (3)
+  • Renew passport            (2 days overdue)
+  • Call the dentist          (1 day overdue)
+
+📅 Due today (2)
+  • Submit expense report
+  • Pick up dry cleaning
+
+⚡ Quick wins — 10–15 min (4)
+  • Reply to Sam's email
+  • Book the haircut
+  • Water the plants
+  • File the receipt
+
+📥 3 new in your inbox                    [tap → Inbox]
+```
+
+- **Overdue** and **Due today** reuse the existing `due=overdue` / `due=today` filters —
+  no backend change needed.
+- **Quick wins** needs one new thing: a way to mark a task as "small." The simplest
+  version is a boolean flag rather than an exact time estimate (estimating minutes is
+  friction; a toggle isn't) — add `tasks.quick INTEGER (boolean) NOT NULL DEFAULT 0`,
+  a nullable-with-default column, fully additive per the schema's own rules (§3.7 of the
+  spec). Exposed as a "⚡ Quick (~15 min)" toggle in `TaskSheet`, and a small lightning
+  badge on the row in the Tasks tab.
+  - Quick-win section shows: `status != done`, `quick = true`, not already in
+    Overdue/Today (so nothing is listed twice), sorted by priority then due date,
+    capped at ~5.
+- **Inbox nudge** is just the existing `counts.inboxNew` from `/api/me`, one line,
+  tappable straight into the Inbox tab.
+- Empty sections collapse (a day with nothing overdue shouldn't show an empty "Overdue"
+  header) — same `EmptyState`-adjacent pattern already used elsewhere.
+- Becomes the app's landing route; Inbox/Tasks/Projects shift to a 4-tab bar, or Home
+  replaces Inbox as tab 1 with Inbox accessible from its nudge + a tab (needs one design
+  call — see open question below).
+
+**Scope:**
+- Schema: `quick` column + migration (~30 min)
+- API: accept/return `quick` on task create/patch, `quick=true` filter option on
+  `GET /api/tasks` (~1 h)
+- TaskSheet: toggle (~30 min)
+- New Home screen: three aggregated queries + the layout above (~2–3 h)
+- Tests: schema, API filter, tenancy coverage for the new field (~1 h)
+
+**Open question for you:** four tabs (Home/Inbox/Tasks/Projects) or keep three and make
+Home the new landing content of a renamed first tab? I'd lean **four tabs** — Inbox
+capture-triage and Home are different mental modes, and a badge count for new inbox
+items still lives on the tab icon either way. Happy to build either.
+
+**Total effort:** ~1 day.
+
 ### Tier 1 — small, high daily value
 
 | Feature | Why | Effort |
@@ -184,8 +252,8 @@ Tiered by value-to-effort. **Tier 1 is where the real daily-use wins are.**
 - **Habits tracking** — `habits` + `habit_entries` tables were designed for.
 - **Calendar view** — month grid of due dates.
 - **Global search** across inbox, tasks, and projects at once.
-- **Smart digest** — instead of a flat list, lead with the one thing that matters most
-  today.
+- ~~Smart digest~~ — superseded by §3.0's Home dashboard, which does this better as a
+  persistent screen instead of a one-off message.
 
 ---
 
@@ -247,11 +315,16 @@ Saying no is part of a plan:
 **Sprint 1 — "make it feel instant" (1–2 days).** Wave 1 items 1.1, 1.2, 1.3, 1.4.
 Four changes, no new features, and the app will feel like a different product.
 
-**Sprint 2 — "make it look designed" (2–3 days).** Icons (2.1), date picker (2.2),
+**Sprint 2 — "give me a home screen" (~1 day).** §3.0, the personalized dashboard.
+Moved ahead of the design and safety sprints because it's the one item on this whole
+roadmap backed by an actual person hitting actual friction, not my own speculation —
+that signal outranks everything else here.
+
+**Sprint 3 — "make it look designed" (2–3 days).** Icons (2.1), date picker (2.2),
 dark-theme contrast (2.3), plus the settings screen (Tier 1) so the app is
 self-sufficient.
 
-**Sprint 3 — "make it safe and quick to capture" (2–3 days).** Undo (Tier 1),
+**Sprint 4 — "make it safe and quick to capture" (2–3 days).** Undo (Tier 1),
 natural-language dates (Tier 1), automated backups (4.1), error alerts (4.2).
 
 **Then: live with it for a few weeks.** After that, what to build next won't be a
@@ -265,6 +338,7 @@ recurring tasks are all queued up and additive whenever you want them.
 The most valuable thing in this document isn't any single feature — it's this:
 **the app already does what you asked for, and it works.** Everything above is
 optional. The failure mode for a personal tool isn't missing features, it's building
-so many that the tool stops being used. Sprint 1 is the only part I'd call
-unambiguously worth doing; the rest should be pulled by real friction, not pushed by
-a roadmap.
+so many that the tool stops being used. Sprint 1 and Sprint 2 are the parts I'd call
+unambiguously worth doing — one because the data proves it, the other because a real
+user's friction proves it. Everything after should be pulled by more of that same kind
+of evidence, not pushed by a roadmap.
