@@ -1,0 +1,137 @@
+import { z } from 'zod';
+
+export const inboxType = z.enum(['task', 'idea', 'note']);
+export const inboxStatus = z.enum(['new', 'processed']);
+export const inboxSource = z.enum(['bot', 'miniapp']);
+export const taskStatus = z.enum(['todo', 'in_progress', 'done', 'blocked']);
+export const taskPriority = z.enum(['high', 'medium', 'low']);
+export const projectStatus = z.enum(['active', 'paused', 'done', 'archived']);
+
+export const dateString = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD');
+
+const title = z.string().trim().min(1).max(500);
+const longText = z.string().max(10_000);
+
+const ianaTimezone = z.string().refine(
+  (tz) => {
+    try {
+      new Intl.DateTimeFormat('en-CA', { timeZone: tz });
+      return true;
+    } catch {
+      return false;
+    }
+  },
+  { message: 'Not a valid IANA timezone' },
+);
+
+// PATCH bodies: an absent key means "unchanged", an explicit null means "clear it".
+// Hence .nullable().optional() on clearable fields.
+
+export const patchMeSchema = z
+  .object({
+    timezone: ianaTimezone.optional(),
+    remindersEnabled: z.boolean().optional(),
+    reminderHour: z.number().int().min(0).max(23).optional(),
+  })
+  .strict();
+
+export const createInboxSchema = z
+  .object({
+    title,
+    body: longText.nullable().optional(),
+    type: inboxType.optional(),
+  })
+  .strict();
+
+export const patchInboxSchema = z
+  .object({
+    title: title.optional(),
+    body: longText.nullable().optional(),
+    type: inboxType.optional(),
+  })
+  .strict();
+
+export const convertInboxSchema = z.discriminatedUnion('target', [
+  z
+    .object({
+      target: z.literal('task'),
+      title: title.optional(),
+      notes: longText.nullable().optional(),
+      priority: taskPriority.optional(),
+      dueDate: dateString.nullable().optional(),
+      projectId: z.string().optional(),
+    })
+    .strict(),
+  z
+    .object({
+      target: z.literal('project'),
+      title: title.optional(),
+      goal: longText.nullable().optional(),
+      dueDate: dateString.nullable().optional(),
+      notes: longText.nullable().optional(),
+    })
+    .strict(),
+]);
+
+export const createTaskSchema = z
+  .object({
+    title,
+    notes: longText.nullable().optional(),
+    status: taskStatus.optional(),
+    priority: taskPriority.optional(),
+    dueDate: dateString.nullable().optional(),
+    projectId: z.string().nullable().optional(),
+  })
+  .strict();
+
+export const patchTaskSchema = z
+  .object({
+    title: title.optional(),
+    notes: longText.nullable().optional(),
+    status: taskStatus.optional(),
+    priority: taskPriority.optional(),
+    dueDate: dateString.nullable().optional(),
+    projectId: z.string().nullable().optional(),
+  })
+  .strict();
+
+export const createProjectSchema = z
+  .object({
+    title,
+    goal: longText.nullable().optional(),
+    status: projectStatus.optional(),
+    dueDate: dateString.nullable().optional(),
+    notes: longText.nullable().optional(),
+  })
+  .strict();
+
+export const patchProjectSchema = z
+  .object({
+    title: title.optional(),
+    goal: longText.nullable().optional(),
+    status: projectStatus.optional(),
+    dueDate: dateString.nullable().optional(),
+    notes: longText.nullable().optional(),
+  })
+  .strict();
+
+export const listInboxQuerySchema = z.object({
+  status: z.enum(['new', 'processed', 'all']).optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+  cursor: z.string().optional(),
+});
+
+export const listTasksQuerySchema = z.object({
+  status: taskStatus.optional(),
+  projectId: z.string().optional(),
+  due: z.enum(['today', 'overdue', 'week']).optional(),
+  q: z.string().max(200).optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+  cursor: z.string().optional(),
+});
+
+export const listProjectsQuerySchema = z.object({
+  status: projectStatus.optional(),
+});

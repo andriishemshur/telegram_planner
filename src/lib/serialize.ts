@@ -1,0 +1,75 @@
+import type { InboxRow, ProjectRow, TaskRow, UserRow } from '../db/scoped';
+import type {
+  ApiInboxItem,
+  ApiProject,
+  ApiTask,
+  ApiUser,
+  InboxSource,
+  InboxStatus,
+  InboxType,
+  ProjectStatus,
+  TaskPriority,
+  TaskStatus,
+} from '../../shared/types';
+import { toIso } from './dates';
+
+export function userToApi(u: UserRow): ApiUser {
+  return {
+    id: u.id,
+    telegramId: u.telegramId,
+    username: u.username,
+    firstName: u.firstName,
+    lastName: u.lastName,
+    timezone: u.timezone,
+    remindersEnabled: u.remindersEnabled,
+    reminderHour: u.reminderHour,
+    createdAt: toIso(u.createdAt),
+  };
+}
+
+export function inboxToApi(i: InboxRow): ApiInboxItem {
+  return {
+    id: i.id,
+    title: i.title,
+    body: i.body,
+    type: i.type as InboxType,
+    status: i.status as InboxStatus,
+    source: i.source as InboxSource,
+    convertedTaskId: i.convertedTaskId,
+    convertedProjectId: i.convertedProjectId,
+    processedAt: toIso(i.processedAt),
+    createdAt: toIso(i.createdAt),
+    updatedAt: toIso(i.updatedAt),
+  };
+}
+
+export function taskToApi(t: TaskRow): ApiTask {
+  return {
+    id: t.id,
+    title: t.title,
+    notes: t.notes,
+    status: t.status as TaskStatus,
+    priority: t.priority as TaskPriority,
+    dueDate: t.dueDate,
+    projectId: t.projectId,
+    position: t.position,
+    createdAt: toIso(t.createdAt),
+    updatedAt: toIso(t.updatedAt),
+    completedAt: toIso(t.completedAt),
+  };
+}
+
+export function projectToApi(p: ProjectRow): ApiProject {
+  return {
+    id: p.id,
+    title: p.title,
+    goal: p.goal,
+    status: p.status as ProjectStatus,
+    dueDate: p.dueDate,
+    notes: p.notes,
+    position: p.position,
+    createdAt: toIso(p.createdAt),
+    updatedAt: toIso(p.updatedAt),
+    completedAt: toIso(p.completedAt),
+  };
+}
