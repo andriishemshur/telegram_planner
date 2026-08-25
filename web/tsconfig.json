@@ -5,6 +5,8 @@
     "moduleResolution": "bundler",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx",
+    "baseUrl": ".",
+    "paths": { "@shared/*": ["../shared/*"] },
     "types": ["telegram-web-app", "vite/client"],
     "strict": true,
     "noUncheckedIndexedAccess": true,

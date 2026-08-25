@@ -1,0 +1,2 @@
+BOT_TOKEN=<from BotFather>
+TELEGRAM_WEBHOOK_SECRET=<openssl rand -hex 32>

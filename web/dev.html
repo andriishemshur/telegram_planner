@@ -1,0 +1,34 @@
+<!doctype html>
+<!-- Dev-only harness: stubs window.Telegram so the app runs in a plain
+     browser against `wrangler dev`. Not part of the production build
+     (vite build only bundles index.html). Regenerate initData with the
+     snippet in DECISIONS.md if auth_date goes stale (24h). -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Planner (dev)</title>
+    <script>
+      window.Telegram = {
+        WebApp: {
+          initData:
+            'user=%7B%22id%22%3A777001%2C%22first_name%22%3A%22Andrii%22%2C%22username%22%3A%22devpreview%22%7D&auth_date=1787691854&query_id=AAdev&hash=2bb8e442cba6329eda5395ebe080a020e44b1cca973bd92589cd17fba9dfe4db',
+          themeParams: {},
+          ready() {},
+          expand() {},
+          disableVerticalSwipes() {},
+          onEvent() {},
+          offEvent() {},
+          setHeaderColor() {},
+          setBackgroundColor() {},
+          showConfirm(msg, cb) { cb(window.confirm(msg)); },
+          HapticFeedback: { impactOccurred() {}, notificationOccurred() {} },
+        },
+      };
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

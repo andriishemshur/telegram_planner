@@ -1,0 +1,305 @@
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryKey,
+} from '@tanstack/react-query';
+import type {
+  ApiInboxItem,
+  ApiList,
+  ApiMe,
+  ApiProject,
+  ApiTask,
+  InboxType,
+} from '@shared/types';
+import { api } from './client';
+import { haptics } from '../lib/telegram';
+import { toast } from '../components/Toast';
+
+export type ProjectWithProgress = ApiProject & {
+  progress: { done: number; total: number };
+};
+
+// ---- queries ---------------------------------------------------------------
+
+export function useMe() {
+  return useQuery({ queryKey: ['me'], queryFn: () => api<ApiMe>('/api/me') });
+}
+
+export function useInbox(status: 'new' | 'processed') {
+  return useQuery({
+    queryKey: ['inbox', status],
+    queryFn: () => api<ApiList<ApiInboxItem>>(`/api/inbox?status=${status}&limit=200`),
+  });
+}
+
+export type TaskFilters = {
+  projectId?: string;
+  due?: 'today' | 'overdue' | 'week';
+  q?: string;
+};
+
+export function useTasks(filters: TaskFilters) {
+  const params = new URLSearchParams({ limit: '200' });
+  if (filters.projectId) params.set('projectId', filters.projectId);
+  if (filters.due) params.set('due', filters.due);
+  if (filters.q) params.set('q', filters.q);
+  return useQuery({
+    queryKey: ['tasks', filters],
+    queryFn: () => api<ApiList<ApiTask>>(`/api/tasks?${params}`),
+  });
+}
+
+export function useProjects() {
+  return useQuery({
+    queryKey: ['projects'],
+    queryFn: () => api<ApiList<ProjectWithProgress>>('/api/projects'),
+  });
+}
+
+export function useProject(id: string) {
+  return useQuery({
+    queryKey: ['project', id],
+    queryFn: () => api<{ project: ApiProject; tasks: ApiTask[] }>(`/api/projects/${id}`),
+  });
+}
+
+// ---- optimistic mutation helper -------------------------------------------
+
+/**
+ * Applies `patch` to every matching cached list immediately, rolls back and
+ * toasts on failure, and re-syncs affected keys on settle.
+ */
+function useOptimistic<TVars>(opts: {
+  mutationFn: (vars: TVars) => Promise<unknown>;
+  patch: (vars: TVars, qc: ReturnType<typeof useQueryClient>) => void;
+  invalidate: QueryKey[];
+  errorText: string;
+  haptic?: 'tap' | 'success';
+  onDone?: () => void;
+}) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: opts.mutationFn,
+    onMutate: async (vars) => {
+      await qc.cancelQueries();
+      const snapshot = qc.getQueriesData({ type: 'active' });
+      opts.patch(vars, qc);
+      haptics[opts.haptic ?? 'tap']();
+      return { snapshot };
+    },
+    onError: (_err, _vars, ctx) => {
+      for (const [key, data] of ctx?.snapshot ?? []) qc.setQueryData(key, data);
+      haptics.error();
+      toast(opts.errorText);
+    },
+    onSuccess: () => opts.onDone?.(),
+    onSettled: () => {
+      for (const key of opts.invalidate) void qc.invalidateQueries({ queryKey: key });
+    },
+  });
+}
+
+function patchList<T extends { id: string }>(
+  qc: ReturnType<typeof useQueryClient>,
+  keyPrefix: string,
+  fn: (items: T[]) => T[],
+): void {
+  for (const [key, data] of qc.getQueriesData<{ items: T[] }>({ queryKey: [keyPrefix] })) {
+    if (data) qc.setQueryData(key, { ...data, items: fn(data.items) });
+  }
+}
+
+// ---- task mutations --------------------------------------------------------
+
+export type TaskPatch = Partial<{
+  title: string;
+  notes: string | null;
+  status: ApiTask['status'];
+  priority: ApiTask['priority'];
+  dueDate: string | null;
+  projectId: string | null;
+}>;
+
+export function usePatchTask() {
+  return useOptimistic<{ id: string; patch: TaskPatch }>({
+    mutationFn: ({ id, patch }) => api(`/api/tasks/${id}`, { method: 'PATCH', body: patch }),
+    patch: ({ id, patch }, qc) => {
+      const apply = (t: ApiTask): ApiTask =>
+        t.id === id
+          ? {
+              ...t,
+              ...patch,
+              completedAt:
+                patch.status === undefined
+                  ? t.completedAt
+                  : patch.status === 'done'
+                    ? new Date().toISOString()
+                    : null,
+            }
+          : t;
+      patchList<ApiTask>(qc, 'tasks', (items) => items.map(apply));
+      for (const [key, data] of qc.getQueriesData<{ project: ApiProject; tasks: ApiTask[] }>({ queryKey: ['project'] })) {
+        if (data) qc.setQueryData(key, { ...data, tasks: data.tasks.map(apply) });
+      }
+    },
+    invalidate: [['tasks'], ['project'], ['projects'], ['me']],
+    errorText: "Couldn't save the change",
+    haptic: 'tap',
+  });
+}
+
+export function useCreateTask(onDone?: () => void) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: TaskPatch & { title: string }) =>
+      api<{ task: ApiTask }>('/api/tasks', { method: 'POST', body }),
+    onSuccess: () => {
+      haptics.success();
+      onDone?.();
+      void qc.invalidateQueries({ queryKey: ['tasks'] });
+      void qc.invalidateQueries({ queryKey: ['project'] });
+      void qc.invalidateQueries({ queryKey: ['projects'] });
+      void qc.invalidateQueries({ queryKey: ['me'] });
+    },
+    onError: () => {
+      haptics.error();
+      toast("Couldn't create the task");
+    },
+  });
+}
+
+export function useDeleteTask() {
+  return useOptimistic<{ id: string }>({
+    mutationFn: ({ id }) => api(`/api/tasks/${id}`, { method: 'DELETE' }),
+    patch: ({ id }, qc) => {
+      patchList<ApiTask>(qc, 'tasks', (items) => items.filter((t) => t.id !== id));
+      for (const [key, data] of qc.getQueriesData<{ project: ApiProject; tasks: ApiTask[] }>({ queryKey: ['project'] })) {
+        if (data) qc.setQueryData(key, { ...data, tasks: data.tasks.filter((t) => t.id !== id) });
+      }
+    },
+    invalidate: [['tasks'], ['project'], ['projects'], ['me']],
+    errorText: "Couldn't delete the task",
+  });
+}
+
+// ---- inbox mutations -------------------------------------------------------
+
+export function usePatchInbox() {
+  return useOptimistic<{ id: string; patch: { title?: string; body?: string | null; type?: InboxType } }>({
+    mutationFn: ({ id, patch }) => api(`/api/inbox/${id}`, { method: 'PATCH', body: patch }),
+    patch: ({ id, patch }, qc) => {
+      patchList<ApiInboxItem>(qc, 'inbox', (items) =>
+        items.map((i) => (i.id === id ? { ...i, ...patch } : i)),
+      );
+    },
+    invalidate: [['inbox']],
+    errorText: "Couldn't update the item",
+  });
+}
+
+export function useDeleteInbox() {
+  return useOptimistic<{ id: string }>({
+    mutationFn: ({ id }) => api(`/api/inbox/${id}`, { method: 'DELETE' }),
+    patch: ({ id }, qc) => {
+      patchList<ApiInboxItem>(qc, 'inbox', (items) => items.filter((i) => i.id !== id));
+    },
+    invalidate: [['inbox'], ['me']],
+    errorText: "Couldn't delete the item",
+  });
+}
+
+export type ConvertBody =
+  | { target: 'task'; title?: string; notes?: string | null; priority?: ApiTask['priority']; dueDate?: string | null; projectId?: string }
+  | { target: 'project'; title?: string; goal?: string | null; dueDate?: string | null };
+
+export function useConvertInbox(onDone?: () => void) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: ConvertBody }) =>
+      api(`/api/inbox/${id}/convert`, { method: 'POST', body }),
+    onSuccess: () => {
+      haptics.success();
+      onDone?.();
+      void qc.invalidateQueries();
+    },
+    onError: () => {
+      haptics.error();
+      toast("Couldn't convert the item");
+    },
+  });
+}
+
+export function useCreateInbox(onDone?: () => void) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { title: string; body?: string | null }) =>
+      api('/api/inbox', { method: 'POST', body }),
+    onSuccess: () => {
+      haptics.success();
+      onDone?.();
+      void qc.invalidateQueries({ queryKey: ['inbox'] });
+      void qc.invalidateQueries({ queryKey: ['me'] });
+    },
+    onError: () => {
+      haptics.error();
+      toast("Couldn't add the item");
+    },
+  });
+}
+
+// ---- project mutations -----------------------------------------------------
+
+export type ProjectPatch = Partial<{
+  title: string;
+  goal: string | null;
+  status: ApiProject['status'];
+  dueDate: string | null;
+  notes: string | null;
+}>;
+
+export function useCreateProject(onDone?: () => void) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ProjectPatch & { title: string }) =>
+      api<{ project: ApiProject }>('/api/projects', { method: 'POST', body }),
+    onSuccess: () => {
+      haptics.success();
+      onDone?.();
+      void qc.invalidateQueries({ queryKey: ['projects'] });
+      void qc.invalidateQueries({ queryKey: ['me'] });
+    },
+    onError: () => {
+      haptics.error();
+      toast("Couldn't create the project");
+    },
+  });
+}
+
+export function usePatchProject() {
+  return useOptimistic<{ id: string; patch: ProjectPatch }>({
+    mutationFn: ({ id, patch }) => api(`/api/projects/${id}`, { method: 'PATCH', body: patch }),
+    patch: ({ id, patch }, qc) => {
+      patchList<ProjectWithProgress>(qc, 'projects', (items) =>
+        items.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+      );
+      const detail = qc.getQueryData<{ project: ApiProject; tasks: ApiTask[] }>(['project', id]);
+      if (detail) {
+        qc.setQueryData(['project', id], { ...detail, project: { ...detail.project, ...patch } });
+      }
+    },
+    invalidate: [['projects'], ['project'], ['me']],
+    errorText: "Couldn't save the project",
+  });
+}
+
+export function useDeleteProject() {
+  return useOptimistic<{ id: string }>({
+    mutationFn: ({ id }) => api(`/api/projects/${id}`, { method: 'DELETE' }),
+    patch: ({ id }, qc) => {
+      patchList<ProjectWithProgress>(qc, 'projects', (items) => items.filter((p) => p.id !== id));
+    },
+    invalidate: [['projects'], ['tasks'], ['me']],
+    errorText: "Couldn't delete the project",
+  });
+}

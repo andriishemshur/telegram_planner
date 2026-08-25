@@ -1,11 +1,10 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { initTelegram } from './lib/telegram';
 import './styles.css';
 
-const tg = window.Telegram?.WebApp;
-tg?.ready();
-tg?.expand();
+initTelegram();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

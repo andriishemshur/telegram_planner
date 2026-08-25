@@ -18,3 +18,6 @@ One line per non-obvious choice, newest last.
 - 2026-08-25 · Mini App URL in bot keyboards derives from the webhook request's own origin — no APP_URL config to drift between environments.
 - 2026-08-25 · Unknown slash commands get a "try /help" reply rather than being captured to the inbox (a typo'd command is not a note).
 - 2026-08-25 · vitest-pool-workers 0.22 dropped `fetchMock`; bot tests stub `globalThis.fetch` for api.telegram.org instead (same isolate, so it works).
+- 2026-08-25 · `web/dev.html` is a browser harness stubbing `window.Telegram` with initData signed by the `.dev.vars` token — full app against `wrangler dev` without a phone. Not in the production build (vite only bundles index.html; verified 404 on prod).
+- 2026-08-25 · Inbox type change in the Mini App cycles note→idea→task on tap (one-tap chip beats a 3-option menu at phone sizes); the bot keeps the explicit 3-button row.
+- 2026-08-25 · Sheets use Telegram MainButton when available with an in-sheet fallback button otherwise, so the dev harness and any WebView quirk still get a submit path.

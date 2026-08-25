@@ -1,16 +1,67 @@
-:root {
-  color-scheme: light dark;
+@import 'tailwindcss';
+
+/* Telegram theme variables → design tokens. Fallbacks keep the app legible
+   when opened outside Telegram (dev browser). */
+@theme {
+  --color-bg: var(--tg-theme-bg-color, #ffffff);
+  --color-fg: var(--tg-theme-text-color, #111111);
+  --color-hint: var(--tg-theme-hint-color, #8a8a8e);
+  --color-link: var(--tg-theme-link-color, #2481cc);
+  --color-accent: var(--tg-theme-button-color, #2481cc);
+  --color-accent-fg: var(--tg-theme-button-text-color, #ffffff);
+  --color-surface: var(--tg-theme-secondary-bg-color, #f2f2f7);
+  --color-card: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #ffffff));
+  --color-danger: #e53935;
+  --color-ok: #34a853;
+  --color-warn: #f9a825;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+/* Telegram keeps --tg-viewport-stable-height updated; using it stops the
+   layout jumping while the app expands or the keyboard animates */
+#root {
+  height: var(--tg-viewport-stable-height, 100%);
 }
 
 body {
   margin: 0;
-  font-family: -apple-system, system-ui, sans-serif;
-  background: var(--tg-theme-bg-color, canvas);
-  color: var(--tg-theme-text-color, canvastext);
+  font-family: -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif;
+  background: var(--color-bg);
+  color: var(--color-fg);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
 }
 
-.shell {
-  padding: 2rem 1.25rem;
-  padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
-  text-align: center;
+@keyframes shimmer {
+  0% { opacity: 0.55; }
+  50% { opacity: 1; }
+  100% { opacity: 0.55; }
+}
+
+.skeleton {
+  animation: shimmer 1.2s ease-in-out infinite;
+  background: var(--color-surface);
+  border-radius: 8px;
+}
+
+@keyframes toast-in {
+  from { transform: translateY(12px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.toast-enter {
+  animation: toast-in 0.18s ease-out;
+}
+
+@keyframes sheet-in {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+.sheet-enter {
+  animation: sheet-in 0.22s ease-out;
 }
