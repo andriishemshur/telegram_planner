@@ -1,4 +1,7 @@
 import { Hono } from 'hono';
+import { createDb } from './db/client';
+import { processedUpdates } from './db/schema';
+import { makeBot } from './bot/index';
 import { authMiddleware, type AuthVars } from './auth/middleware';
 import { meRoutes } from './api/me';
 import { inboxRoutes } from './api/inbox';
@@ -25,6 +28,65 @@ app.get('/health', async (c) => {
     console.error(JSON.stringify({ level: 'error', message: `health db check: ${String(err)}` }));
   }
   return c.json({ ok: true, version: VERSION, dbOk });
+});
+
+app.post('/telegram/webhook', async (c) => {
+  const secret = c.req.header('X-Telegram-Bot-Api-Secret-Token');
+  if (!c.env.TELEGRAM_WEBHOOK_SECRET || secret !== c.env.TELEGRAM_WEBHOOK_SECRET) {
+    return c.json({ error: { code: 'forbidden', message: 'Bad secret token' } }, 401);
+  }
+  if (!c.env.BOT_TOKEN) {
+    console.error(JSON.stringify({ level: 'error', message: 'BOT_TOKEN not configured' }));
+    return c.json({ ok: true });
+  }
+
+  let update: { update_id?: number };
+  try {
+    update = await c.req.json();
+  } catch {
+    return c.json({ ok: true });
+  }
+  if (typeof update.update_id !== 'number') return c.json({ ok: true });
+
+  const db = createDb(c.env.DB);
+
+  // Telegram redelivers updates that don't get a prompt 200 — check-and-insert
+  // makes redelivery a no-op instead of a duplicate inbox item
+  const inserted = await db
+    .insert(processedUpdates)
+    .values({ updateId: update.update_id, createdAt: Date.now() })
+    .onConflictDoNothing()
+    .returning({ id: processedUpdates.updateId });
+  if (inserted.length === 0) return c.json({ ok: true });
+
+  try {
+    const appUrl = new URL(c.req.url).origin;
+    const bot = await makeBot(c.env.BOT_TOKEN, { db, appUrl });
+    await bot.handleUpdate(update as Parameters<typeof bot.handleUpdate>[0]);
+  } catch (err) {
+    // Never propagate into a Telegram retry loop
+    console.error(
+      JSON.stringify({
+        level: 'error',
+        source: 'telegram_webhook',
+        message: err instanceof Error ? err.message : String(err),
+      }),
+    );
+    // Generic apology instead of silence, best-effort
+    const chatId = (update as { message?: { chat?: { id?: number } } }).message?.chat?.id;
+    if (chatId) {
+      try {
+        await fetch(`https://api.telegram.org/bot${c.env.BOT_TOKEN}/sendMessage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ chat_id: chatId, text: '😔 Something went wrong — please try that again.' }),
+        });
+      } catch {
+        // give up quietly; the 200 below stops redelivery either way
+      }
+    }
+  }
+  return c.json({ ok: true });
 });
 
 app.use('/api/*', authMiddleware);
