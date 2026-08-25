@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { createDb } from './db/client';
 import { processedUpdates } from './db/schema';
 import { makeBot } from './bot/index';
+import { runReminders } from './cron/reminders';
 import { authMiddleware, type AuthVars } from './auth/middleware';
 import { meRoutes } from './api/me';
 import { inboxRoutes } from './api/inbox';
@@ -13,6 +14,7 @@ export type Env = {
   DB: D1Database;
   BOT_TOKEN?: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
+  APP_URL?: string;
 };
 
 const VERSION = '0.2.0';
@@ -116,4 +118,7 @@ app.onError((err, c) => {
 
 export default {
   fetch: app.fetch,
+  scheduled(_controller, env, ctx) {
+    ctx.waitUntil(runReminders(env));
+  },
 } satisfies ExportedHandler<Env>;

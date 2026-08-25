@@ -20,9 +20,12 @@
   "observability": {
     "enabled": true
   },
+  "triggers": { "crons": ["*/15 * * * *"] },
+  "vars": { "APP_URL": "https://planner.telegram-planner.workers.dev" },
   "env": {
     "dev": {
       "name": "planner-dev",
+      "vars": { "APP_URL": "https://planner-dev.telegram-planner.workers.dev" },
       "d1_databases": [
         {
           "binding": "DB",
