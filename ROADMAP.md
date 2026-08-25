@@ -31,9 +31,13 @@ does a database write it usually doesn't need to.
 
 ## 1. Wave 1 — Speed & smoothness
 
+> **Status: 1.1–1.4 shipped 2026-08-26.** Measured results and two bugs found along
+> the way are recorded inline below. Remaining: 1.5 (bundle), 1.6 (boot requests),
+> 1.7 (smoothness details).
+
 Highest impact, lowest risk. This is where I'd start. Estimated total: **1–2 days.**
 
-### 1.1 Stop writing to the database on every read ⭐ *biggest single win*
+### 1.1 Stop writing to the database on every read ⭐ ✅ *shipped*
 
 **Problem:** [src/auth/middleware.ts](src/auth/middleware.ts) calls `upsertTelegramUser`
 on **every** API request — so loading a task list performs a database *write* to refresh
@@ -44,10 +48,11 @@ free tier (100k/day vs 5M reads).
 username) or `last_seen_at` is more than ~1 hour stale. Falls back to the current
 insert-on-conflict path for genuinely new users.
 
-**Expected:** 20–40 ms off every single API call, and a ~10× drop in daily writes.
-**Effort:** ~1 hour. Existing tenancy and auth tests cover the regression risk.
+**Shipped.** Auth now resolves the user read-only and writes only when the profile
+changed or `last_seen_at` is over an hour stale. **Verified live: 8 consecutive API
+requests produced zero user-table writes** (previously 8). Covered by `test/users.test.ts`.
 
-### 1.2 Persist the query cache — the app opens with content, not skeletons ⭐
+### 1.2 Persist the query cache — the app opens with content, not skeletons ⭐ ✅ *shipped*
 
 **Problem:** every time you open the Mini App, TanStack Query starts empty, so you see
 shimmering skeletons for ~200–400 ms before anything appears. For an app you open ten
@@ -57,28 +62,42 @@ times a day, this is *the* thing that makes it feel slow.
 (localStorage). The app then renders your last-known inbox/tasks **instantly** on open
 and quietly revalidates behind them.
 
-**Expected:** perceived open time goes from "loading…" to instant. Biggest felt
-improvement in the whole list.
-**Effort:** ~1 hour, ~3 KB added to the bundle. Set `maxAge` to ~24 h so stale data
-never lingers.
+**Shipped**, at +1.5 KB gzip. Cache is scoped per Telegram user (two accounts on one
+device never see each other's rows) and busted by app version. Verified by killing the
+API entirely and reloading: the app opens instantly with the last-known list and an
+"Offline — showing your last saved view" banner, rather than an error screen.
 
-### 1.3 Fix the cache-nuking on convert
+**Two real bugs surfaced while testing this** — both would have bitten on flaky mobile
+data, and neither was visible without actually pulling the plug:
+
+1. *A failed refetch persisted over good cached data*, leaving the next cold open with
+   nothing. Fixed by only dehydrating queries whose status is `success`.
+2. *Lists checked `isError` before checking for data*, throwing away usable cache the
+   moment a background refresh failed. Fixed via a shared `listState()` helper — data
+   always wins.
+
+Worth recording for future work: **when the device is offline React Query pauses the
+fetch rather than failing it** (`fetchStatus: 'paused'`, `status` stays `success`). So
+`isError` never fires for a query that holds data, and a query *without* data sits at
+`pending` forever — which would have rendered a skeleton that never resolves. Both cases
+are now handled explicitly in `web/src/components/States.tsx`.
+
+### 1.3 Fix the cache-nuking on convert ✅ *shipped*
 
 **Problem:** [web/src/api/hooks.ts:224](web/src/api/hooks.ts) calls
 `qc.invalidateQueries()` with no arguments in `useConvertInbox` — invalidating
 *everything*, triggering a refetch storm after every conversion.
 
-**Fix:** invalidate the four keys that actually changed (`inbox`, `tasks`, `projects`,
-`me`), matching what every other mutation already does.
-**Effort:** 5 minutes.
+**Shipped.** Now invalidates only the keys that actually changed, matching every other
+mutation.
 
-### 1.4 Prefetch the adjacent tabs
+### 1.4 Prefetch the adjacent tabs ✅ *shipped*
 
 **Problem:** switching Inbox → Tasks always shows a skeleton on first visit.
 
-**Fix:** after the first tab settles, `queryClient.prefetchQuery` the other two tabs'
-lists. They're small, and the user will almost certainly visit them.
-**Effort:** ~30 min. Combined with 1.2, tab switching becomes instant.
+**Shipped** as `usePrefetchTabs()`, deferred 300 ms after boot so it never competes with
+the first screen's own fetch. Verified: all four queries are warm while still on the
+Inbox tab.
 
 ### 1.5 Shrink the bundle
 
