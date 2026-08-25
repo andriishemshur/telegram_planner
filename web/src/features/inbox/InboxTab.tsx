@@ -7,7 +7,14 @@ import {
   useInbox,
   usePatchInbox,
 } from '../../api/hooks';
-import { EmptyState, ErrorState, ListSkeleton } from '../../components/States';
+import {
+  EmptyState,
+  ErrorState,
+  ListSkeleton,
+  StaleBanner,
+  isStale,
+  listState,
+} from '../../components/States';
 import { Field, Sheet, inputClass } from '../../components/Sheet';
 import { Segmented, relativeTime } from '../../components/Chips';
 import { confirmDialog } from '../../lib/telegram';
@@ -72,12 +79,14 @@ export function InboxTab() {
         </button>
       </div>
 
+      {isStale(inbox) && <StaleBanner />}
+
       <div className="min-h-0 flex-1 overflow-y-auto p-4 pt-2">
-        {inbox.isPending ? (
+        {listState(inbox) === 'loading' ? (
           <ListSkeleton />
-        ) : inbox.isError ? (
+        ) : listState(inbox) === 'error' ? (
           <ErrorState onRetry={() => void inbox.refetch()} />
-        ) : inbox.data.items.length === 0 ? (
+        ) : inbox.data!.items.length === 0 ? (
           <EmptyState
             text={
               view === 'new'
@@ -87,7 +96,7 @@ export function InboxTab() {
           />
         ) : (
           <div className="flex flex-col gap-2">
-            {inbox.data.items.map((item) => (
+            {inbox.data!.items.map((item) => (
               <article key={item.id} className="rounded-xl bg-card p-3 shadow-sm ring-1 ring-surface">
                 <div className="mb-1 flex items-start justify-between gap-2">
                   <h3 className="min-w-0 flex-1 text-[15px] font-medium">{item.title}</h3>

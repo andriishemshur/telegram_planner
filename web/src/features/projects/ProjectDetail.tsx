@@ -8,7 +8,7 @@ import {
   usePatchTask,
   useProject,
 } from '../../api/hooks';
-import { ErrorState, ListSkeleton } from '../../components/States';
+import { ErrorState, ListSkeleton, listState } from '../../components/States';
 import { Field, Sheet, inputClass } from '../../components/Sheet';
 import { Segmented } from '../../components/Chips';
 import { confirmDialog, useBackButton } from '../../lib/telegram';
@@ -32,9 +32,9 @@ export function ProjectDetail() {
   const [editGoal, setEditGoal] = useState('');
   const [editStatus, setEditStatus] = useState<ApiProject['status']>('active');
 
-  if (query.isPending) return <ListSkeleton rows={4} />;
-  if (query.isError) return <ErrorState onRetry={() => void query.refetch()} />;
-  const { project, tasks } = query.data;
+  if (listState(query) === 'loading') return <ListSkeleton rows={4} />;
+  if (listState(query) === 'error') return <ErrorState onRetry={() => void query.refetch()} />;
+  const { project, tasks } = query.data!;
 
   const open = tasks.filter((t) => t.status !== 'done');
   const done = tasks.filter((t) => t.status === 'done');

@@ -4,6 +4,13 @@ export const tg = window.Telegram?.WebApp;
 
 export const insideTelegram = Boolean(tg?.initData);
 
+/**
+ * Telegram id of the current viewer, for scoping client-side storage only.
+ * `initDataUnsafe` is unverified by definition — never send this to the API or
+ * trust it for anything but keeping one device's caches apart.
+ */
+export const cacheScopeId = String(tg?.initDataUnsafe?.user?.id ?? 'anon');
+
 export function initTelegram(): void {
   if (!tg) return;
   tg.ready();

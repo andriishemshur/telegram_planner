@@ -1,7 +1,14 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCreateProject, useProjects } from '../../api/hooks';
-import { EmptyState, ErrorState, ListSkeleton } from '../../components/States';
+import {
+  EmptyState,
+  ErrorState,
+  ListSkeleton,
+  StaleBanner,
+  isStale,
+  listState,
+} from '../../components/States';
 import { Field, Sheet, inputClass } from '../../components/Sheet';
 import type { ApiProject } from '@shared/types';
 
@@ -37,16 +44,18 @@ export function ProjectsTab() {
         </button>
       </div>
 
+      {isStale(projects) && <StaleBanner />}
+
       <div className="min-h-0 flex-1 overflow-y-auto p-4 pt-2">
-        {projects.isPending ? (
+        {listState(projects) === 'loading' ? (
           <ListSkeleton rows={3} />
-        ) : projects.isError ? (
+        ) : listState(projects) === 'error' ? (
           <ErrorState onRetry={() => void projects.refetch()} />
-        ) : projects.data.items.length === 0 ? (
+        ) : projects.data!.items.length === 0 ? (
           <EmptyState text="No projects yet — group related tasks under one goal." />
         ) : (
           <div className="flex flex-col gap-2">
-            {projects.data.items.map((p) => {
+            {projects.data!.items.map((p) => {
               const pct = p.progress.total === 0 ? 0 : Math.round((p.progress.done / p.progress.total) * 100);
               const badge = STATUS_BADGE[p.status];
               return (

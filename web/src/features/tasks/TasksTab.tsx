@@ -8,7 +8,14 @@ import {
   useTasks,
   type TaskFilters,
 } from '../../api/hooks';
-import { EmptyState, ErrorState, ListSkeleton } from '../../components/States';
+import {
+  EmptyState,
+  ErrorState,
+  ListSkeleton,
+  StaleBanner,
+  isStale,
+  listState,
+} from '../../components/States';
 import { Segmented } from '../../components/Chips';
 import { confirmDialog } from '../../lib/telegram';
 import { TaskRow } from './TaskRow';
@@ -116,12 +123,14 @@ export function TasksTab() {
         )}
       </div>
 
+      {isStale(tasks) && <StaleBanner />}
+
       <div className="min-h-0 flex-1 overflow-y-auto pb-4">
-        {tasks.isPending ? (
+        {listState(tasks) === 'loading' ? (
           <ListSkeleton />
-        ) : tasks.isError ? (
+        ) : listState(tasks) === 'error' ? (
           <ErrorState onRetry={() => void tasks.refetch()} />
-        ) : (tasks.data.items.length ?? 0) === 0 ? (
+        ) : tasks.data!.items.length === 0 ? (
           <EmptyState text="No tasks match. Capture thoughts via the bot, or add one with + Task." />
         ) : (
           grouped.map((g) => {

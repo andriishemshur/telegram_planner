@@ -1,20 +1,55 @@
 import { useEffect, useState } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
+import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister';
 import { HashRouter, NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import { setSessionExpiredHandler } from './api/client';
-import { useMe } from './api/hooks';
+import { usePrefetchTabs, useMe } from './api/hooks';
 import { ToastHost } from './components/Toast';
 import { InboxTab } from './features/inbox/InboxTab';
 import { TasksTab } from './features/tasks/TasksTab';
 import { ProjectsTab } from './features/projects/ProjectsTab';
 import { ProjectDetail } from './features/projects/ProjectDetail';
-import { insideTelegram, haptics } from './lib/telegram';
+import { cacheScopeId, insideTelegram, haptics } from './lib/telegram';
+
+const CACHE_MAX_AGE = 24 * 60 * 60 * 1000;
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { retry: 1, staleTime: 15_000, refetchOnWindowFocus: false },
+    queries: {
+      retry: 1,
+      staleTime: 15_000,
+      refetchOnWindowFocus: false,
+      // Cached data is rehydrated from localStorage on open, so it must outlive
+      // the session for the app to paint content instead of skeletons.
+      gcTime: CACHE_MAX_AGE,
+    },
   },
 });
+
+/**
+ * Persisting the cache is what makes the app open showing your last-known data
+ * instead of loading skeletons. Scoped per Telegram user so two accounts on one
+ * device never see each other's rows, and busted by app version so a deploy that
+ * changes response shapes can't rehydrate stale ones.
+ */
+const persister = createSyncStoragePersister({
+  storage: window.localStorage,
+  key: `planner-cache-${cacheScopeId}`,
+});
+
+const persistOptions = {
+  persister,
+  maxAge: CACHE_MAX_AGE,
+  buster: __APP_VERSION__,
+  dehydrateOptions: {
+    // Only successful results are worth keeping. Without this, one failed
+    // refetch on a bad connection overwrites good cached data with an error
+    // state, and the next cold open has nothing to show.
+    shouldDehydrateQuery: (query: { state: { status: string } }) =>
+      query.state.status === 'success',
+  },
+};
 
 function TabBar() {
   const me = useMe();
@@ -76,6 +111,33 @@ function NotInTelegram() {
   );
 }
 
+if (import.meta.env.DEV) {
+  // Lets the dev harness inspect cache state from the console.
+  (window as unknown as { qc: QueryClient }).qc = queryClient;
+}
+
+function Shell() {
+  usePrefetchTabs();
+  return (
+    <HashRouter>
+      <div className="flex h-full flex-col">
+        <main className="min-h-0 flex-1">
+          <Routes>
+            <Route path="/" element={<Navigate to="/inbox" replace />} />
+            <Route path="/inbox" element={<InboxTab />} />
+            <Route path="/tasks" element={<TasksTab />} />
+            <Route path="/projects" element={<ProjectsTab />} />
+            <Route path="/projects/:id" element={<ProjectDetail />} />
+            <Route path="*" element={<Navigate to="/inbox" replace />} />
+          </Routes>
+        </main>
+        <TabBar />
+      </div>
+      <ToastHost />
+    </HashRouter>
+  );
+}
+
 export function App() {
   const [expired, setExpired] = useState(false);
 
@@ -87,23 +149,8 @@ export function App() {
   if (expired) return <SessionExpired />;
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <HashRouter>
-        <div className="flex h-full flex-col">
-          <main className="min-h-0 flex-1">
-            <Routes>
-              <Route path="/" element={<Navigate to="/inbox" replace />} />
-              <Route path="/inbox" element={<InboxTab />} />
-              <Route path="/tasks" element={<TasksTab />} />
-              <Route path="/projects" element={<ProjectsTab />} />
-              <Route path="/projects/:id" element={<ProjectDetail />} />
-              <Route path="*" element={<Navigate to="/inbox" replace />} />
-            </Routes>
-          </main>
-          <TabBar />
-        </div>
-        <ToastHost />
-      </HashRouter>
-    </QueryClientProvider>
+    <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
+      <Shell />
+    </PersistQueryClientProvider>
   );
 }

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import {
   useMutation,
   useQuery,
@@ -55,6 +56,33 @@ export function useProjects() {
     queryKey: ['projects'],
     queryFn: () => api<ApiList<ProjectWithProgress>>('/api/projects'),
   });
+}
+
+/**
+ * Warm the other tabs' lists once, shortly after boot. They're small, the user
+ * almost certainly visits them, and it turns tab switches into instant paints
+ * instead of skeletons. Deliberately deferred so it never competes with the
+ * first screen's own fetch.
+ */
+export function usePrefetchTabs(): void {
+  const qc = useQueryClient();
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void qc.prefetchQuery({
+        queryKey: ['inbox', 'new'],
+        queryFn: () => api<ApiList<ApiInboxItem>>('/api/inbox?status=new&limit=200'),
+      });
+      void qc.prefetchQuery({
+        queryKey: ['tasks', {}],
+        queryFn: () => api<ApiList<ApiTask>>('/api/tasks?limit=200'),
+      });
+      void qc.prefetchQuery({
+        queryKey: ['projects'],
+        queryFn: () => api<ApiList<ProjectWithProgress>>('/api/projects'),
+      });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [qc]);
 }
 
 export function useProject(id: string) {
@@ -221,7 +249,9 @@ export function useConvertInbox(onDone?: () => void) {
     onSuccess: () => {
       haptics.success();
       onDone?.();
-      void qc.invalidateQueries();
+      for (const key of [['inbox'], ['tasks'], ['projects'], ['project'], ['me']]) {
+        void qc.invalidateQueries({ queryKey: key });
+      }
     },
     onError: () => {
       haptics.error();
