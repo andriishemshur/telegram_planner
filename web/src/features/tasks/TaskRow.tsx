@@ -35,6 +35,14 @@ export function TaskRow(props: {
         </span>
         <span className="flex items-center gap-1.5">
           <span className={`h-2 w-2 rounded-full ${priorityDot[task.priority]}`} />
+          {task.quick && (
+            <span
+              className="rounded bg-accent/15 px-1.5 py-0.5 text-[11px] font-medium text-accent"
+              title="Quick win — 10–15 minutes"
+            >
+              ⚡
+            </span>
+          )}
           <DueChip dueDate={task.dueDate} today={todayStr()} />
           {props.projectTitle && (
             <span className="max-w-32 truncate rounded bg-surface px-1.5 py-0.5 text-[11px] text-hint">

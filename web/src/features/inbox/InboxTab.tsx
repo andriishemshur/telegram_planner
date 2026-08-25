@@ -48,6 +48,7 @@ export function InboxTab() {
         title: v.title.trim(),
         notes: v.notes.trim() ? v.notes.trim() : null,
         priority: v.priority,
+        quick: v.quick,
         dueDate: v.dueDate || null,
         ...(v.projectId ? { projectId: v.projectId } : {}),
       },

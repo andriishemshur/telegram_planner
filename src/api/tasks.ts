@@ -31,6 +31,7 @@ taskRoutes.get('/', async (c) => {
   const limit = parsed.value.limit ?? DEFAULT_LIMIT;
   const items = await c.get('data').tasks.list({
     ...parsed.value,
+    quick: parsed.value.quick === undefined ? undefined : parsed.value.quick === 'true',
     limit,
     today: todayInTz(c.get('user').timezone),
   });

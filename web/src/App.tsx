@@ -6,6 +6,7 @@ import { HashRouter, NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import { setSessionExpiredHandler } from './api/client';
 import { usePrefetchTabs, useMe } from './api/hooks';
 import { ToastHost } from './components/Toast';
+import { HomeTab } from './features/home/HomeTab';
 import { InboxTab } from './features/inbox/InboxTab';
 import { TasksTab } from './features/tasks/TasksTab';
 import { ProjectsTab } from './features/projects/ProjectsTab';
@@ -55,6 +56,7 @@ function TabBar() {
   const me = useMe();
   const inboxNew = me.data?.counts.inboxNew ?? 0;
   const tabs = [
+    { to: '/home', icon: '🏠', label: 'Home', badge: 0 },
     { to: '/inbox', icon: '📥', label: 'Inbox', badge: inboxNew },
     { to: '/tasks', icon: '☑️', label: 'Tasks', badge: 0 },
     { to: '/projects', icon: '📁', label: 'Projects', badge: 0 },
@@ -123,12 +125,13 @@ function Shell() {
       <div className="flex h-full flex-col">
         <main className="min-h-0 flex-1">
           <Routes>
-            <Route path="/" element={<Navigate to="/inbox" replace />} />
+            <Route path="/" element={<Navigate to="/home" replace />} />
+            <Route path="/home" element={<HomeTab />} />
             <Route path="/inbox" element={<InboxTab />} />
             <Route path="/tasks" element={<TasksTab />} />
             <Route path="/projects" element={<ProjectsTab />} />
             <Route path="/projects/:id" element={<ProjectDetail />} />
-            <Route path="*" element={<Navigate to="/inbox" replace />} />
+            <Route path="*" element={<Navigate to="/home" replace />} />
           </Routes>
         </main>
         <TabBar />

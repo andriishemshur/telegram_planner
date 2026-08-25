@@ -76,6 +76,8 @@ export const tasks = sqliteTable(
     notes: text('notes'),
     status: text('status').notNull().default('todo'),
     priority: text('priority').notNull().default('medium'),
+    /** Fits in a spare 10–15 minutes. A flag, not an estimate — guessing minutes is friction. */
+    quick: integer('quick', { mode: 'boolean' }).notNull().default(false),
     dueDate: text('due_date'),
     projectId: text('project_id').references(() => projects.id, {
       onDelete: 'set null',
@@ -91,6 +93,7 @@ export const tasks = sqliteTable(
     index('tasks_user_status_position_idx').on(t.userId, t.status, t.position),
     index('tasks_user_project_idx').on(t.userId, t.projectId),
     index('tasks_user_due_date_idx').on(t.userId, t.dueDate),
+    index('tasks_user_quick_idx').on(t.userId, t.quick),
     check(
       'tasks_status_check',
       sql`${t.status} IN ('todo', 'in_progress', 'done', 'blocked')`,

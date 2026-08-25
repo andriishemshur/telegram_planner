@@ -5,6 +5,7 @@ import { makeBot } from './bot/index';
 import { runReminders } from './cron/reminders';
 import { authMiddleware, type AuthVars } from './auth/middleware';
 import { meRoutes } from './api/me';
+import { homeRoutes } from './api/home';
 import { inboxRoutes } from './api/inbox';
 import { taskRoutes } from './api/tasks';
 import { projectRoutes } from './api/projects';
@@ -93,6 +94,7 @@ app.post('/telegram/webhook', async (c) => {
 
 app.use('/api/*', authMiddleware);
 app.route('/api/me', meRoutes);
+app.route('/api/home', homeRoutes);
 app.route('/api/inbox', inboxRoutes);
 app.route('/api/tasks', taskRoutes);
 app.route('/api/projects', projectRoutes);

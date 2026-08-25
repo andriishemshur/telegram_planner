@@ -59,6 +59,7 @@ export type ApiTask = {
   notes: string | null;
   status: TaskStatus;
   priority: TaskPriority;
+  quick: boolean;
   dueDate: string | null;
   projectId: string | null;
   position: number;
@@ -81,6 +82,15 @@ export type ApiProject = {
 };
 
 export type ApiList<T> = { items: T[]; nextCursor: string | null };
+
+/** Everything the Home dashboard needs, in one round trip. */
+export type ApiHome = {
+  overdue: ApiTask[];
+  dueToday: ApiTask[];
+  quickWins: ApiTask[];
+  counts: ApiMe['counts'];
+  today: string;
+};
 
 export type ApiError = {
   error: { code: string; message: string; details?: unknown };

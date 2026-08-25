@@ -6,6 +6,7 @@ import {
   type QueryKey,
 } from '@tanstack/react-query';
 import type {
+  ApiHome,
   ApiInboxItem,
   ApiList,
   ApiMe,
@@ -25,6 +26,10 @@ export type ProjectWithProgress = ApiProject & {
 
 export function useMe() {
   return useQuery({ queryKey: ['me'], queryFn: () => api<ApiMe>('/api/me') });
+}
+
+export function useHome() {
+  return useQuery({ queryKey: ['home'], queryFn: () => api<ApiHome>('/api/home') });
 }
 
 export function useInbox(status: 'new' | 'processed') {
@@ -68,6 +73,10 @@ export function usePrefetchTabs(): void {
   const qc = useQueryClient();
   useEffect(() => {
     const timer = setTimeout(() => {
+      void qc.prefetchQuery({
+        queryKey: ['home'],
+        queryFn: () => api<ApiHome>('/api/home'),
+      });
       void qc.prefetchQuery({
         queryKey: ['inbox', 'new'],
         queryFn: () => api<ApiList<ApiInboxItem>>('/api/inbox?status=new&limit=200'),
@@ -138,6 +147,37 @@ function patchList<T extends { id: string }>(
   }
 }
 
+/**
+ * The dashboard holds tasks in three named sections rather than one list, so
+ * optimistic edits have to reach into each of them. Completing a task from Home
+ * should feel as immediate as completing it from the Tasks tab.
+ */
+function patchHome(
+  qc: ReturnType<typeof useQueryClient>,
+  apply: (t: ApiTask) => ApiTask,
+): void {
+  const home = qc.getQueryData<ApiHome>(['home']);
+  if (!home) return;
+  qc.setQueryData(['home'], {
+    ...home,
+    overdue: home.overdue.map(apply),
+    dueToday: home.dueToday.map(apply),
+    quickWins: home.quickWins.map(apply),
+  });
+}
+
+function removeFromHome(qc: ReturnType<typeof useQueryClient>, id: string): void {
+  const home = qc.getQueryData<ApiHome>(['home']);
+  if (!home) return;
+  const drop = (list: ApiTask[]) => list.filter((t) => t.id !== id);
+  qc.setQueryData(['home'], {
+    ...home,
+    overdue: drop(home.overdue),
+    dueToday: drop(home.dueToday),
+    quickWins: drop(home.quickWins),
+  });
+}
+
 // ---- task mutations --------------------------------------------------------
 
 export type TaskPatch = Partial<{
@@ -145,6 +185,7 @@ export type TaskPatch = Partial<{
   notes: string | null;
   status: ApiTask['status'];
   priority: ApiTask['priority'];
+  quick: boolean;
   dueDate: string | null;
   projectId: string | null;
 }>;
@@ -170,8 +211,9 @@ export function usePatchTask() {
       for (const [key, data] of qc.getQueriesData<{ project: ApiProject; tasks: ApiTask[] }>({ queryKey: ['project'] })) {
         if (data) qc.setQueryData(key, { ...data, tasks: data.tasks.map(apply) });
       }
+      patchHome(qc, apply);
     },
-    invalidate: [['tasks'], ['project'], ['projects'], ['me']],
+    invalidate: [['tasks'], ['project'], ['projects'], ['me'], ['home']],
     errorText: "Couldn't save the change",
     haptic: 'tap',
   });
@@ -185,10 +227,9 @@ export function useCreateTask(onDone?: () => void) {
     onSuccess: () => {
       haptics.success();
       onDone?.();
-      void qc.invalidateQueries({ queryKey: ['tasks'] });
-      void qc.invalidateQueries({ queryKey: ['project'] });
-      void qc.invalidateQueries({ queryKey: ['projects'] });
-      void qc.invalidateQueries({ queryKey: ['me'] });
+      for (const key of [['tasks'], ['project'], ['projects'], ['me'], ['home']]) {
+        void qc.invalidateQueries({ queryKey: key });
+      }
     },
     onError: () => {
       haptics.error();
@@ -205,8 +246,9 @@ export function useDeleteTask() {
       for (const [key, data] of qc.getQueriesData<{ project: ApiProject; tasks: ApiTask[] }>({ queryKey: ['project'] })) {
         if (data) qc.setQueryData(key, { ...data, tasks: data.tasks.filter((t) => t.id !== id) });
       }
+      removeFromHome(qc, id);
     },
-    invalidate: [['tasks'], ['project'], ['projects'], ['me']],
+    invalidate: [['tasks'], ['project'], ['projects'], ['me'], ['home']],
     errorText: "Couldn't delete the task",
   });
 }
@@ -238,7 +280,15 @@ export function useDeleteInbox() {
 }
 
 export type ConvertBody =
-  | { target: 'task'; title?: string; notes?: string | null; priority?: ApiTask['priority']; dueDate?: string | null; projectId?: string }
+  | {
+      target: 'task';
+      title?: string;
+      notes?: string | null;
+      priority?: ApiTask['priority'];
+      quick?: boolean;
+      dueDate?: string | null;
+      projectId?: string;
+    }
   | { target: 'project'; title?: string; goal?: string | null; dueDate?: string | null };
 
 export function useConvertInbox(onDone?: () => void) {
@@ -249,7 +299,7 @@ export function useConvertInbox(onDone?: () => void) {
     onSuccess: () => {
       haptics.success();
       onDone?.();
-      for (const key of [['inbox'], ['tasks'], ['projects'], ['project'], ['me']]) {
+      for (const key of [['inbox'], ['tasks'], ['projects'], ['project'], ['me'], ['home']]) {
         void qc.invalidateQueries({ queryKey: key });
       }
     },
@@ -329,7 +379,7 @@ export function useDeleteProject() {
     patch: ({ id }, qc) => {
       patchList<ProjectWithProgress>(qc, 'projects', (items) => items.filter((p) => p.id !== id));
     },
-    invalidate: [['projects'], ['tasks'], ['me']],
+    invalidate: [['projects'], ['tasks'], ['me'], ['home']],
     errorText: "Couldn't delete the project",
   });
 }

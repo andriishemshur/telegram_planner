@@ -176,7 +176,7 @@ are already wired.
 
 Tiered by value-to-effort. **Tier 1 is where the real daily-use wins are.**
 
-### 3.0 Personalized home dashboard ⭐⭐ *— user-requested, do this first*
+### 3.0 Personalized home dashboard ⭐⭐ ✅ *shipped 2026-08-26*
 
 Real feedback from a friend testing the app: the thing they wanted most was a **home
 screen tuned to "what do I do right now,"** not a flat task list they have to filter
@@ -237,12 +237,20 @@ one-off message). **Recommend promoting this above the rest of Tier 1.**
 - New Home screen: three aggregated queries + the layout above (~2–3 h)
 - Tests: schema, API filter, tenancy coverage for the new field (~1 h)
 
-**Open question for you:** four tabs (Home/Inbox/Tasks/Projects) or keep three and make
-Home the new landing content of a renamed first tab? I'd lean **four tabs** — Inbox
-capture-triage and Home are different mental modes, and a badge count for new inbox
-items still lives on the tab icon either way. Happy to build either.
+**Resolved:** four tabs (Home / Inbox / Tasks / Projects), Home as the landing route.
 
-**Total effort:** ~1 day.
+**Shipped**, and it came in under the estimate. Notes on what was actually built:
+
+- The `quick` flag is a plain additive column (`integer NOT NULL DEFAULT 0`) — migration
+  `0001` is two lines and touched no existing data, exactly as §3.7 of the spec promised.
+- Rather than three parallel list calls, the screen is fed by **one `/api/home`
+  request**. Sections need a single shared notion of "today" (resolved in the user's
+  timezone) and need to de-duplicate against each other, and both are the server's job.
+  This also lands roadmap item 1.6's goal for the landing screen.
+- Completing a task from Home patches all three sections optimistically, so it feels
+  identical to completing from the Tasks tab.
+- Covered by `test/home.test.ts`: section grouping, no-task-appears-twice,
+  done-tasks-excluded, empty-for-new-user, tenancy, and auth.
 
 ### Tier 1 — small, high daily value
 
@@ -334,12 +342,12 @@ Saying no is part of a plan:
 **Sprint 1 — "make it feel instant" (1–2 days).** Wave 1 items 1.1, 1.2, 1.3, 1.4.
 Four changes, no new features, and the app will feel like a different product.
 
-**Sprint 2 — "give me a home screen" (~1 day).** §3.0, the personalized dashboard.
-Moved ahead of the design and safety sprints because it's the one item on this whole
-roadmap backed by an actual person hitting actual friction, not my own speculation —
-that signal outranks everything else here.
+**Sprint 2 — "give me a home screen" (~1 day). ✅ Done 2026-08-26.** §3.0, the
+personalized dashboard. Moved ahead of the design and safety sprints because it's the one
+item on this whole roadmap backed by an actual person hitting actual friction, not my own
+speculation — that signal outranks everything else here.
 
-**Sprint 3 — "make it look designed" (2–3 days).** Icons (2.1), date picker (2.2),
+**Sprint 3 — "make it look designed" (2–3 days). ← next.** Icons (2.1), date picker (2.2),
 dark-theme contrast (2.3), plus the settings screen (Tier 1) so the app is
 self-sufficient.
 

@@ -160,6 +160,7 @@ export function scopedDb(db: Db, userId: string) {
         status?: TaskStatus;
         projectId?: string;
         due?: 'today' | 'overdue' | 'week';
+        quick?: boolean;
         q?: string;
         limit: number;
         cursor?: string;
@@ -167,6 +168,7 @@ export function scopedDb(db: Db, userId: string) {
       }): Promise<TaskRow[]> => {
         const conds = [mine.tasks, notDeleted.tasks];
         if (opts.status) conds.push(eq(tasks.status, opts.status));
+        if (opts.quick !== undefined) conds.push(eq(tasks.quick, opts.quick));
         if (opts.projectId) conds.push(eq(tasks.projectId, opts.projectId));
         if (opts.due === 'today') conds.push(eq(tasks.dueDate, opts.today));
         if (opts.due === 'overdue')
@@ -210,6 +212,7 @@ export function scopedDb(db: Db, userId: string) {
         notes?: string | null;
         status?: TaskStatus;
         priority?: TaskPriority;
+        quick?: boolean;
         dueDate?: string | null;
         projectId?: string | null;
         sourceInboxId?: string;
@@ -230,6 +233,7 @@ export function scopedDb(db: Db, userId: string) {
             notes: data.notes ?? null,
             status,
             priority: data.priority ?? 'medium',
+            quick: data.quick ?? false,
             dueDate: data.dueDate ?? null,
             projectId: data.projectId ?? null,
             position: nextPosition(maxRow?.m ?? null),
@@ -249,6 +253,7 @@ export function scopedDb(db: Db, userId: string) {
           notes?: string | null;
           status?: TaskStatus;
           priority?: TaskPriority;
+          quick?: boolean;
           dueDate?: string | null;
           projectId?: string | null;
         },

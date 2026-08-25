@@ -50,6 +50,7 @@ export function taskToApi(t: TaskRow): ApiTask {
     notes: t.notes,
     status: t.status as TaskStatus,
     priority: t.priority as TaskPriority,
+    quick: t.quick,
     dueDate: t.dueDate,
     projectId: t.projectId,
     position: t.position,

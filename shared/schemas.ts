@@ -60,6 +60,7 @@ export const convertInboxSchema = z.discriminatedUnion('target', [
       title: title.optional(),
       notes: longText.nullable().optional(),
       priority: taskPriority.optional(),
+      quick: z.boolean().optional(),
       dueDate: dateString.nullable().optional(),
       projectId: z.string().optional(),
     })
@@ -81,6 +82,7 @@ export const createTaskSchema = z
     notes: longText.nullable().optional(),
     status: taskStatus.optional(),
     priority: taskPriority.optional(),
+    quick: z.boolean().optional(),
     dueDate: dateString.nullable().optional(),
     projectId: z.string().nullable().optional(),
   })
@@ -92,6 +94,7 @@ export const patchTaskSchema = z
     notes: longText.nullable().optional(),
     status: taskStatus.optional(),
     priority: taskPriority.optional(),
+    quick: z.boolean().optional(),
     dueDate: dateString.nullable().optional(),
     projectId: z.string().nullable().optional(),
   })
@@ -127,6 +130,7 @@ export const listTasksQuerySchema = z.object({
   status: taskStatus.optional(),
   projectId: z.string().optional(),
   due: z.enum(['today', 'overdue', 'week']).optional(),
+  quick: z.enum(['true', 'false']).optional(),
   q: z.string().max(200).optional(),
   limit: z.coerce.number().int().min(1).max(200).optional(),
   cursor: z.string().optional(),

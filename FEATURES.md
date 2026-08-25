@@ -13,12 +13,13 @@ website to visit. It has two halves that share one database:
 
 - **The bot** (@lilplanner_bot) — for capturing thoughts in two seconds, from wherever
   you are in Telegram.
-- **The Mini App** (opened via the 📋 menu button) — a proper three-tab interface for
+- **The Mini App** (opened via the 📋 menu button) — a proper four-tab interface for
   organizing everything you've captured.
 
 Three kinds of thing live in it: **Inbox items** (unsorted capture), **Tasks**
 (something to do, with status/priority/due date), and **Projects** (a goal that groups
-related tasks).
+related tasks). The app opens on a **Home** screen that answers "what should I do right
+now" without you having to filter anything yourself.
 
 Everything is private to you — every record is tied to your Telegram account, and a
 second person using the same bot gets a completely separate, empty planner.
@@ -86,9 +87,38 @@ system retries.
 ## 3. The Mini App
 
 Opened via the menu button next to the message box, or any "Open Planner" button the
-bot shows you. Three tabs along the bottom.
+bot shows you. Four tabs along the bottom.
 
-### 3.1 Inbox tab
+### 3.1 Home tab — your dashboard
+
+The landing screen. Instead of a flat list you have to filter, it shows only what
+actually wants your attention right now, in priority order:
+
+- **🔴 Overdue** — anything past its due date, worst first.
+- **📅 Due today** — what you committed to for today.
+- **⚡ Quick wins — 10–15 min** — tasks you've flagged as small, for when you have a
+  spare moment but not a spare hour. Up to 5 suggestions.
+- **📥 A one-line inbox nudge** — "3 new in your inbox", tap to jump straight there.
+
+Details worth knowing:
+
+- **A task never appears twice.** Something both overdue *and* quick shows up only under
+  Overdue — Quick wins is for surfacing work you'd otherwise forget, not repeating what
+  you've already seen.
+- **Empty sections disappear entirely.** A day with nothing overdue doesn't show an
+  empty "Overdue" heading.
+- **When there's genuinely nothing**, you get a "Nothing needs you right now" screen
+  rather than a wall of empty headers.
+- Completed tasks vanish from Home immediately, and you can tap any row to edit it in
+  place without leaving the screen.
+- The greeting adapts to the time of day.
+
+**Marking something as a quick win:** open any task and flip the **⚡ Quick win** toggle
+("Doable in 10–15 minutes"). It's deliberately a yes/no switch rather than a minutes
+estimate — guessing exact durations is its own kind of friction. Quick tasks show a ⚡
+badge everywhere they appear.
+
+### 3.2 Inbox tab
 
 Everything you've captured that hasn't been sorted yet.
 
@@ -109,7 +139,7 @@ Everything you've captured that hasn't been sorted yet.
 Converting an item is a one-way trip — if you try to convert an already-processed item
 again, the app tells you it's already been converted and shows you what it became.
 
-### 3.2 Tasks tab
+### 3.3 Tasks tab
 
 Everything you've committed to doing.
 
@@ -133,7 +163,7 @@ Everything you've committed to doing.
 reopen it later, that timestamp clears — so the record only ever reflects the current
 state, never a stale "done" from a task you un-did.
 
-### 3.3 Projects tab
+### 3.4 Projects tab
 
 A project is a goal that groups related tasks — "Plan the move," "Redo the kitchen,"
 "Launch the side project."
@@ -147,7 +177,7 @@ A project is a goal that groups related tasks — "Plan the move," "Redo the kit
   project assignment and go back to being unassigned tasks. Losing your tasks because
   you tidied up a project would be unforgivable in a planner, so this is guaranteed.
 
-### 3.4 Settings
+### 3.6 Settings
 
 Your timezone and daily reminder hour are stored per-account (default Europe/Prague,
 09:00) and used to figure out what "today" and "overdue" mean, and when your digest
@@ -194,6 +224,10 @@ the underlying data model was built so they can be added later without a rewrite
 
 | Capability | Where |
 |---|---|
+| See what needs doing right now | Home tab (opens by default) |
+| See overdue / due-today work | Home tab, top two sections |
+| Find a 10–15 minute task | Home tab → Quick wins |
+| Flag a task as a quick win | Any task → ⚡ Quick win toggle |
 | Capture a thought instantly | Bot: any text message |
 | Capture a thought from the app | Inbox tab → + Add |
 | Tag an inbox item's type | Bot inline buttons, or Inbox tab chip |

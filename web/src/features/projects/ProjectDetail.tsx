@@ -44,6 +44,7 @@ export function ProjectDetail() {
       title: v.title.trim(),
       notes: v.notes.trim() ? v.notes.trim() : null,
       priority: v.priority,
+      quick: v.quick,
       dueDate: v.dueDate || null,
       projectId: project.id,
     });
@@ -127,6 +128,7 @@ export function ProjectDetail() {
             notes: sheet.task.notes ?? '',
             status: sheet.task.status,
             priority: sheet.task.priority,
+            quick: sheet.task.quick,
             dueDate: sheet.task.dueDate ?? '',
             projectId: sheet.task.projectId ?? '',
           }}
@@ -138,6 +140,7 @@ export function ProjectDetail() {
                 notes: v.notes.trim() ? v.notes.trim() : null,
                 status: v.status,
                 priority: v.priority,
+                quick: v.quick,
                 dueDate: v.dueDate || null,
                 projectId: v.projectId || null,
               },

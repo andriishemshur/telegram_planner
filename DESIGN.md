@@ -93,11 +93,11 @@ is loaded; if a redesign adds one, it must be self-hosted or system (WebView + o
 
 ## 4. Navigation model
 
-- `HashRouter`, four routes: `/inbox`, `/tasks`, `/projects`, `/projects/:id`.
+- `HashRouter`, five routes: `/home`, `/inbox`, `/tasks`, `/projects`, `/projects/:id`.
   Everything else (create/edit/convert) is a **sheet on local state**, not a route.
-- Bottom tab bar: 3 tabs, emoji icons (📥 ☑️ 📁), 11px labels, active = `accent`,
+- Bottom tab bar: 4 tabs, emoji icons (🏠 📥 ☑️ 📁), 11px labels, active = `accent`,
   inactive = `hint`. Inbox tab carries a red count badge (`counts.inboxNew` from
-  `/api/me`, 99+ cap).
+  `/api/me`, 99+ cap). `/` and any unknown route redirect to `/home`.
 - Telegram **BackButton**: shown on project detail (→ back to `/projects`) and while
   any sheet is open (→ closes the sheet). Hidden on tab roots. Managed by
   `useBackButton` in [web/src/lib/telegram.ts](web/src/lib/telegram.ts).
@@ -106,6 +106,22 @@ is loaded; if a redesign adds one, it must be self-hosted or system (WebView + o
 ---
 
 ## 5. Screens
+
+### 5.0 Home — [web/src/features/home/HomeTab.tsx](web/src/features/home/HomeTab.tsx)
+
+The landing screen, fed by a single `/api/home` call (one round trip, sections
+de-duplicated and "today" resolved server-side in the user's timezone).
+
+- **Header:** time-of-day greeting + a one-line summary ("2 overdue · 2 due today ·
+  3 quick"). A 👋 is appended only when nothing is pressing.
+- **Sections** render in fixed urgency order — 🔴 Overdue (danger-colored heading),
+  📅 Due today, ⚡ Quick wins — each `TITLE · count` in the same 12px uppercase style
+  as the Tasks tab groups, over a `card` surface. **Empty sections render nothing.**
+- Rows are the shared `TaskRow`, so completion and edit behave identically to the
+  Tasks tab; tapping a row opens `TaskSheet` inline.
+- **Inbox nudge:** a full-width `surface` button ("3 new in your inbox ›") below the
+  sections, shown only when the count is non-zero.
+- **Empty state** replaces all sections with a 🌤 and one line of copy.
 
 ### 5.1 Inbox — [web/src/features/inbox/InboxTab.tsx](web/src/features/inbox/InboxTab.tsx)
 
@@ -160,11 +176,11 @@ is loaded; if a redesign adds one, it must be self-hosted or system (WebView + o
 | `Sheet` | [web/src/components/Sheet.tsx](web/src/components/Sheet.tsx) | Bottom sheet: backdrop, rounded top, max-h 88%, internal scroll, safe-area padding. Primary action rides Telegram **MainButton** (with `showProgress` while busy); renders an in-sheet accent button only when MainButton is unavailable (dev harness). |
 | `Field` + `inputClass` | same | Label-above-input pattern; inputs are borderless `surface` blocks, 15px text. |
 | `Segmented` | [web/src/components/Chips.tsx](web/src/components/Chips.tsx) | iOS-style: `surface` track, active option = `card` bg + shadow. Scrolls horizontally if cramped. |
-| `DueChip`, `priorityDot`, `relativeTime` | same | Task metadata atoms. |
+| `DueChip`, `priorityDot`, `relativeTime` | same | Task metadata atoms. A ⚡ badge (accent, 15% bg) sits between the priority dot and due chip on quick tasks. |
 | `ListSkeleton` / `EmptyState` / `ErrorState` | [web/src/components/States.tsx](web/src/components/States.tsx) | Skeleton = pulsing surface blocks (never a spinner). Empty = emoji + one useful line. Error = emoji + Retry button. |
 | `ToastHost` / `toast()` | [web/src/components/Toast.tsx](web/src/components/Toast.tsx) | Bottom-centered dark pills, 3s, used only for mutation failures. |
 | `TabBar` | [web/src/App.tsx](web/src/App.tsx) | Includes the inbox badge. |
-| `TaskSheet` | [web/src/features/tasks/TaskSheet.tsx](web/src/features/tasks/TaskSheet.tsx) | The one shared form: title, notes, (status), priority, due date (native `<input type=date>`), project select. Reused by create, edit, and convert. |
+| `TaskSheet` | [web/src/features/tasks/TaskSheet.tsx](web/src/features/tasks/TaskSheet.tsx) | The one shared form: title, notes, (status), priority, **⚡ Quick win toggle**, due date (native `<input type=date>`), project select. Reused by create, edit, and convert. The quick toggle is a full-width tappable row (accent tint + filled check when on), not a Segmented — it's binary and deserves more weight than a chip. |
 | Full-screen notices | [web/src/App.tsx](web/src/App.tsx) | `NotInTelegram` (opened in a plain browser) and `SessionExpired` (401 → "close and reopen"). |
 
 ---

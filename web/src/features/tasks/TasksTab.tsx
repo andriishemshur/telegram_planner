@@ -68,6 +68,7 @@ export function TasksTab() {
       title: v.title.trim(),
       notes: v.notes.trim() ? v.notes.trim() : null,
       priority: v.priority,
+      quick: v.quick,
       dueDate: v.dueDate || null,
       projectId: v.projectId || null,
     };
@@ -176,6 +177,7 @@ export function TasksTab() {
                   notes: sheet.task.notes ?? '',
                   status: sheet.task.status,
                   priority: sheet.task.priority,
+                  quick: sheet.task.quick,
                   dueDate: sheet.task.dueDate ?? '',
                   projectId: sheet.task.projectId ?? '',
                 }
