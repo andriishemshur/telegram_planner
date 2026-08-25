@@ -1,0 +1,16 @@
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, system-ui, sans-serif;
+  background: var(--tg-theme-bg-color, canvas);
+  color: var(--tg-theme-text-color, canvastext);
+}
+
+.shell {
+  padding: 2rem 1.25rem;
+  padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
+  text-align: center;
+}

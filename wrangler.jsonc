@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "planner",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-08-01",
+  "account_id": "798b362229e56462ac54b192682d3177",
+  "assets": {
+    "directory": "./web/dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/telegram/*", "/health"]
+  },
+  "observability": {
+    "enabled": true
+  }
+}
