@@ -28,7 +28,7 @@ export function ToastHost() {
       {toasts.map((t) => (
         <div
           key={t.id}
-          className="toast-enter rounded-xl bg-fg/85 px-4 py-2 text-sm text-bg shadow-lg"
+          className="toast-enter rounded-xl bg-fg px-4 py-2 text-sm text-bg shadow-lg"
         >
           {t.text}
         </div>

@@ -7,6 +7,25 @@ export const taskStatus = z.enum(['todo', 'in_progress', 'done', 'blocked']);
 export const taskPriority = z.enum(['high', 'medium', 'low']);
 export const projectStatus = z.enum(['active', 'paused', 'done', 'archived']);
 
+/** Sections the Home dashboard can render, in their canonical order. */
+export const homeSectionId = z.enum([
+  'overdue',
+  'dueToday',
+  'quickWins',
+  'highPriority',
+  'noDate',
+  'projects',
+  'inbox',
+]);
+
+/** A saved Home layout: which sections are shown, in which order. */
+export const homeLayoutSchema = z
+  .array(homeSectionId)
+  .max(20)
+  .refine((ids) => new Set(ids).size === ids.length, {
+    message: 'Sections must not repeat',
+  });
+
 export const dateString = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD');
@@ -34,6 +53,8 @@ export const patchMeSchema = z
     timezone: ianaTimezone.optional(),
     remindersEnabled: z.boolean().optional(),
     reminderHour: z.number().int().min(0).max(23).optional(),
+    // null restores the default layout
+    homeLayout: homeLayoutSchema.nullable().optional(),
   })
   .strict();
 

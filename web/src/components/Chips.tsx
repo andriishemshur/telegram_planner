@@ -23,23 +23,30 @@ export function Segmented<T extends string>(props: {
   );
 }
 
+/**
+ * Priority without colour: solid ink → mid grey → hollow ring. Three steps that
+ * stay distinguishable in both themes, and for colour-blind users, because the
+ * difference is fill and tone rather than hue.
+ */
 export const priorityDot: Record<ApiTask['priority'], string> = {
-  high: 'bg-danger',
-  medium: 'bg-warn',
-  low: 'bg-hint',
+  high: 'bg-fg',
+  medium: 'bg-ink-4',
+  low: 'border border-hint/60 bg-transparent',
 };
 
 export function DueChip({ dueDate, today }: { dueDate: string | null; today: string }) {
   if (!dueDate) return null;
   const overdue = dueDate < today;
   const label = dueDate === today ? 'Today' : dueDate;
+  // Overdue inverts to solid ink — in a grayscale palette the loudest available
+  // signal is maximum contrast, not a hue.
   return (
     <span
       className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${
-        overdue ? 'bg-danger/15 text-danger' : 'bg-surface text-hint'
+        overdue ? 'bg-fg text-bg' : 'bg-surface text-hint'
       }`}
     >
-      {overdue ? `⚠ ${dueDate}` : label}
+      {overdue ? dueDate : label}
     </span>
   );
 }

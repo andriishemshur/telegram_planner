@@ -24,6 +24,8 @@ export const users = sqliteTable(
       .default(true),
     reminderHour: integer('reminder_hour').notNull().default(9),
     lastDigestDate: text('last_digest_date'),
+    /** JSON array of Home section ids; NULL means "use the default layout". */
+    homeLayout: text('home_layout'),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
     lastSeenAt: integer('last_seen_at'),

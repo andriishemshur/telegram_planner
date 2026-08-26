@@ -123,7 +123,23 @@ Details worth knowing:
 estimate — guessing exact durations is its own kind of friction. Quick tasks show a ⚡
 badge everywhere they appear.
 
-### 3.2 Inbox tab
+### 3.2 Customising Home
+
+Tap the gear in the Home header → **Settings**.
+
+- **Show or hide any section** with its checkbox — switch off Quick wins, or High
+  priority, or anything else you don't use.
+- **Reorder** with the ↑/↓ buttons: put whatever you check first at the top.
+- **Reset** returns to the default order (the link only appears once you've changed
+  something).
+- Changes save instantly — there's no save button — and apply to Home immediately.
+
+Empty sections stay hidden whether or not they're switched on, so enabling everything
+doesn't clutter a quiet day.
+
+The same screen holds your **daily digest** toggle and the hour it arrives.
+
+### 3.3 Inbox tab
 
 Everything you've captured that hasn't been sorted yet.
 
@@ -144,7 +160,7 @@ Everything you've captured that hasn't been sorted yet.
 Converting an item is a one-way trip — if you try to convert an already-processed item
 again, the app tells you it's already been converted and shows you what it became.
 
-### 3.3 Tasks tab
+### 3.4 Tasks tab
 
 Everything you've committed to doing.
 
@@ -168,7 +184,7 @@ Everything you've committed to doing.
 reopen it later, that timestamp clears — so the record only ever reflects the current
 state, never a stale "done" from a task you un-did.
 
-### 3.4 Projects tab
+### 3.5 Projects tab
 
 A project is a goal that groups related tasks — "Plan the move," "Redo the kitchen,"
 "Launch the side project."
@@ -182,7 +198,7 @@ A project is a goal that groups related tasks — "Plan the move," "Redo the kit
   project assignment and go back to being unassigned tasks. Losing your tasks because
   you tidied up a project would be unforgivable in a planner, so this is guaranteed.
 
-### 3.6 Settings
+### 3.7 Settings (legacy note)
 
 Your timezone and daily reminder hour are stored per-account (default Europe/Prague,
 09:00) and used to figure out what "today" and "overdue" mean, and when your digest
@@ -234,6 +250,8 @@ the underlying data model was built so they can be added later without a rewrite
 | Find a 10–15 minute task | Home tab → Quick wins |
 | Flag a task as a quick win | Any task → ⚡ Quick win toggle |
 | Add a task for today in one step | Home tab → + Today |
+| Show/hide or reorder Home sections | Home → ⚙ Settings |
+| Change reminder time, or turn it off | Home → ⚙ Settings |
 | Capture a thought instantly | Bot: any text message |
 | Capture a thought from the app | Inbox tab → + Add |
 | Tag an inbox item's type | Bot inline buttons, or Inbox tab chip |

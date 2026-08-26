@@ -1,4 +1,4 @@
-import type { ApiHome } from '@shared/types';
+import type { ApiHome, HomeSectionId } from '@shared/types';
 
 /**
  * The catalogue of things Home can show.
@@ -7,14 +7,7 @@ import type { ApiHome } from '@shared/types';
  * `DEFAULT_SECTIONS` is the order everyone gets. Keeping the list declarative
  * now means that change is a stored array of ids, not a rewrite of HomeTab.
  */
-export type SectionId =
-  | 'overdue'
-  | 'dueToday'
-  | 'quickWins'
-  | 'highPriority'
-  | 'noDate'
-  | 'projects'
-  | 'inbox';
+export type SectionId = HomeSectionId;
 
 export type SectionDef = {
   id: SectionId;
@@ -28,52 +21,41 @@ export type SectionDef = {
 export const SECTIONS: Record<SectionId, SectionDef> = {
   overdue: {
     id: 'overdue',
-    title: '🔴 Overdue',
-    accent: 'text-danger',
+    title: 'Overdue',
+    accent: 'text-fg',
     isEmpty: (h) => h.overdue.length === 0,
   },
   dueToday: {
     id: 'dueToday',
-    title: '📅 Due today',
+    title: 'Due today',
     isEmpty: (h) => h.dueToday.length === 0,
   },
   quickWins: {
     id: 'quickWins',
-    title: '⚡ Quick wins — 10–15 min',
+    title: 'Quick wins · 10–15 min',
     isEmpty: (h) => h.quickWins.length === 0,
   },
   highPriority: {
     id: 'highPriority',
-    title: '❗ High priority',
+    title: 'High priority',
     isEmpty: (h) => h.highPriority.length === 0,
   },
   noDate: {
     id: 'noDate',
-    title: '📋 No date',
+    title: 'No date',
     isEmpty: (h) => h.noDate.length === 0,
   },
   projects: {
     id: 'projects',
-    title: '📁 Active projects',
+    title: 'Active projects',
     isEmpty: (h) => h.projects.length === 0,
   },
   inbox: {
     id: 'inbox',
-    title: '📥 Inbox',
+    title: 'Inbox',
     isEmpty: (h) => h.counts.inboxNew === 0,
   },
 };
-
-/** Urgency first, then discretionary work, then context. */
-export const DEFAULT_SECTIONS: SectionId[] = [
-  'overdue',
-  'dueToday',
-  'quickWins',
-  'highPriority',
-  'noDate',
-  'projects',
-  'inbox',
-];
 
 export function tasksFor(home: ApiHome, id: SectionId) {
   switch (id) {

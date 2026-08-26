@@ -16,8 +16,11 @@ which fixes the *behavior* — the visual layer on top of it is fully changeable
    are single taps in the thumb zone. Forms open as bottom sheets, not separate pages.
 3. **Optimistic everything.** The UI never waits for the network on mutations — it
    updates instantly, rolls back with a toast if the server disagrees.
-4. **Quiet chrome.** No headers except where needed, no icons beyond emoji, generous
-   whitespace. The content (task titles) is the interface.
+4. **Quiet chrome.** No headers except where needed, generous whitespace. The content
+   (task titles) is the interface.
+5. **Grayscale, with hierarchy carried by tone.** No hue anywhere. Urgency, priority and
+   state are expressed through contrast, fill and weight instead — which also means the
+   whole UI stays legible for colour-blind users and in both Telegram themes.
 
 ---
 
@@ -28,23 +31,48 @@ Every color in the app maps to a Telegram theme variable with a light-mode fallb
 the dev harness. **A redesign should keep this indirection** — it's what makes light and
 dark themes free.
 
-| Token (Tailwind class) | Telegram variable | Fallback | Used for |
-|---|---|---|---|
-| `bg` | `--tg-theme-bg-color` | `#ffffff` | Page background |
-| `fg` | `--tg-theme-text-color` | `#111111` | Primary text |
-| `hint` | `--tg-theme-hint-color` | `#8a8a8e` | Secondary text, placeholders, inactive tabs |
-| `link` | `--tg-theme-link-color` | `#2481cc` | Inline links (‹ Projects) |
-| `accent` | `--tg-theme-button-color` | `#2481cc` | Primary buttons, active tab, progress bar |
-| `accent-fg` | `--tg-theme-button-text-color` | `#ffffff` | Text on accent |
-| `surface` | `--tg-theme-secondary-bg-color` | `#f2f2f7` | Inputs, segmented control track, skeletons, dividers |
-| `card` | `--tg-theme-section-bg-color` | bg | Cards, sheets, tab bar |
-| `danger` | — (hardcoded) | `#e53935` | Overdue, delete, high priority |
-| `ok` | — (hardcoded) | `#34a853` | Done checkbox, active status |
-| `warn` | — (hardcoded) | `#f9a825` | Medium priority, paused status |
+| Token | Derivation | Used for |
+|---|---|---|
+| `bg` | `--tg-theme-bg-color` | Page background ("paper") |
+| `fg` | `--tg-theme-text-color` | Primary text, and the **accent** ("ink") |
+| `ink-2` | 72% fg → bg | Secondary text, icon fills, links |
+| `hint` | 45% fg → bg | Tertiary text, placeholders, inactive tabs |
+| `ink-4` | 26% fg → bg | Medium priority dot, decorative marks |
+| `line` | 12% fg → bg | Borders, dividers, rules |
+| `surface` | 6% fg → bg | Inputs, chips, skeletons, secondary buttons |
+| `card` | = `bg` | Cards and sheets |
+| `accent` / `accent-fg` | = `fg` / `bg` | Primary buttons — ink on paper, inverted |
+| `urgent` | = `fg` | Reserved single "shout" token (see below) |
 
-Semantic colors (`danger`/`ok`/`warn`) are the only hardcoded ones — they're used at
-10–15% opacity for chip backgrounds (`bg-danger/15 text-danger`) so they sit acceptably
-on both themes. A redesign could derive softer variants instead.
+The ramp is mixed with `color-mix(in oklab, …)` from the user's *own* Telegram
+background and text colours rather than being fixed hex values. That's what makes it
+invert correctly in dark themes while still feeling native — the app borrows Telegram's
+paper and ink, then builds its own greys between them. A `@supports` block supplies
+flat fallbacks for any WebView without `color-mix`.
+
+**Reintroducing colour**, if overdue ever needs to genuinely shout: change
+`--color-urgent` in [web/src/styles.css](web/src/styles.css) to a red and apply it in
+`DueChip`. Nothing else in the app hardcodes a colour, so that is the only edit.
+
+### How state reads without colour
+
+| Signal | Grayscale treatment |
+|---|---|
+| Overdue | Date chip **inverts** to solid ink-on-paper — maximum contrast is the loudest available signal |
+| Due today | Neutral `surface` chip |
+| Priority high / medium / low | Solid ink dot / mid-grey dot / hollow ring — fill and tone, not hue |
+| Task done | Checkbox fills solid ink with an inverted tick |
+| Quick win | Small filled bolt glyph on `surface` |
+| Project status | Active inverts to ink; paused/done/archived recede into `surface`, done also struck through |
+| Destructive actions | Outlined rather than filled, relying on the confirm dialog rather than red |
+
+### Icons
+
+[web/src/components/Icon.tsx](web/src/components/Icon.tsx) — a small inline stroked set
+(home, inbox, check, folder, settings, bolt, chevron, flame, alert), drawn in
+`currentColor` at 24×24. Inline so there is no network cost and nothing external to
+theme. **Emoji were removed throughout**: they cannot be tinted, so they fought the
+grayscale palette, and they rendered differently on every OS.
 
 ### Type scale (implicit, worth formalizing in a redesign)
 
@@ -67,6 +95,7 @@ is loaded; if a redesign adds one, it must be self-hosted or system (WebView + o
   divider. Cards: `p-3`, gap-2 stacks.
 - Motion: three keyframe animations only — `shimmer` (skeleton pulse), `sheet-in`
   (220ms slide-up), `toast-in` (180ms rise). No route transitions.
+- Section headings are typographic: 12px uppercase, letter-spaced, `TITLE · count`.
 
 ---
 
@@ -93,10 +122,11 @@ is loaded; if a redesign adds one, it must be self-hosted or system (WebView + o
 
 ## 4. Navigation model
 
-- `HashRouter`, five routes: `/home`, `/inbox`, `/tasks`, `/projects`, `/projects/:id`.
+- `HashRouter`, six routes: `/home`, `/inbox`, `/tasks`, `/projects`, `/projects/:id`,
+  `/settings`.
   Everything else (create/edit/convert) is a **sheet on local state**, not a route.
-- Bottom tab bar: 4 tabs, emoji icons (🏠 📥 ☑️ 📁), 11px labels, active = `accent`,
-  inactive = `hint`. Inbox tab carries a red count badge (`counts.inboxNew` from
+- Bottom tab bar: 4 tabs, inline SVG icons, 11px labels; active = `fg` + semibold,
+  inactive = `hint`. Settings is reached from the Home header, not a fifth tab. Inbox tab carries a red count badge (`counts.inboxNew` from
   `/api/me`, 99+ cap). `/` and any unknown route redirect to `/home`.
 - Telegram **BackButton**: shown on project detail (→ back to `/projects`) and while
   any sheet is open (→ closes the sheet). Hidden on tab roots. Managed by
@@ -112,11 +142,12 @@ is loaded; if a redesign adds one, it must be self-hosted or system (WebView + o
 The landing screen, fed by a single `/api/home` call (one round trip, sections
 de-duplicated and "today" resolved server-side in the user's timezone).
 
-- **Header:** time-of-day greeting + a one-line summary ("2 overdue · 2 due today ·
-  3 quick"). A 👋 is appended only when nothing is pressing.
-- **Sections** render in fixed urgency order — 🔴 Overdue (danger-colored heading),
-  📅 Due today, ⚡ Quick wins — each `TITLE · count` in the same 12px uppercase style
-  as the Tasks tab groups, over a `card` surface. **Empty sections render nothing.**
+- **Header:** time-of-day greeting, streak chip, `+ Today` quick-add and a settings
+  button, over a one-line summary ("1 overdue · 1 due today · 2 undated").
+- **Sections** render in the user's saved order (see §5.5), defaulting to Overdue,
+  Due today, Quick wins, High priority, No date, Active projects, Inbox nudge. Overdue's
+  heading is full-strength `fg`; the rest are `hint`. **Empty sections render nothing**,
+  whether or not they're enabled.
 - Rows are the shared `TaskRow`, so completion and edit behave identically to the
   Tasks tab; tapping a row opens `TaskSheet` inline.
 - **Inbox nudge:** a full-width `surface` button ("3 new in your inbox ›") below the
@@ -128,6 +159,19 @@ de-duplicated and "today" resolved server-side in the user's timezone).
   `TaskSheet` — and submits with `dueDate` set to the server-resolved `today` from the
   `/api/home` response, never recomputed client-side. Uses the plain (non-optimistic)
   `useCreateTask`, matching how every other tab's "+" button already creates records.
+
+### 5.5 Settings — [web/src/features/settings/SettingsTab.tsx](web/src/features/settings/SettingsTab.tsx)
+
+Reached from the gear in the Home header; Telegram BackButton returns to Home.
+
+- **Home screen:** every section listed — enabled ones first in their saved order, then
+  disabled ones. A checkbox toggles; ↑/↓ reorder (disabled at the ends). A `Reset` link
+  appears only when the layout differs from the default. Saves optimistically on every
+  interaction; there is no explicit save button.
+- **Reminders:** daily-digest toggle and hour picker, with the user's timezone named
+  underneath.
+- Deliberately **toggle + reorder only** — no per-section configuration. Amazing Marvin
+  is the cautionary tale: infinite configurability reads as overwhelming.
 
 ### 5.1 Inbox — [web/src/features/inbox/InboxTab.tsx](web/src/features/inbox/InboxTab.tsx)
 

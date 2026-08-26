@@ -1,6 +1,7 @@
 import type { InboxRow, ProjectRow, TaskRow, UserRow } from '../db/scoped';
 import type {
   ApiInboxItem,
+  HomeSectionId,
   ApiProject,
   ApiTask,
   ApiUser,
@@ -11,7 +12,23 @@ import type {
   TaskPriority,
   TaskStatus,
 } from '../../shared/types';
+import { homeLayoutSchema } from '../../shared/schemas';
 import { toIso } from './dates';
+
+/**
+ * Stored layout, or null if absent/corrupt. Parsed defensively: it's free-form
+ * JSON in a text column, and a bad row should fall back to the default layout
+ * rather than break the whole response.
+ */
+export function parseHomeLayout(raw: string | null): HomeSectionId[] | null {
+  if (!raw) return null;
+  try {
+    const parsed = homeLayoutSchema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
 
 export function userToApi(u: UserRow): ApiUser {
   return {
@@ -23,6 +40,7 @@ export function userToApi(u: UserRow): ApiUser {
     timezone: u.timezone,
     remindersEnabled: u.remindersEnabled,
     reminderHour: u.reminderHour,
+    homeLayout: parseHomeLayout(u.homeLayout),
     createdAt: toIso(u.createdAt),
   };
 }

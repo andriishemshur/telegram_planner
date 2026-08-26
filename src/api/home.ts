@@ -1,7 +1,8 @@
 import { Hono } from 'hono';
 import { todayInTz } from '../lib/dates';
 import { computeStreak } from '../lib/streak';
-import { projectToApi, taskToApi } from '../lib/serialize';
+import { parseHomeLayout, projectToApi, taskToApi } from '../lib/serialize';
+import { DEFAULT_HOME_LAYOUT } from '../../shared/home';
 import type { TaskRow } from '../db/scoped';
 import type { AuthVars } from '../auth/middleware';
 import type { Env } from '../index';
@@ -75,5 +76,6 @@ homeRoutes.get('/', async (c) => {
     streak: computeStreak(completions, user.timezone),
     counts,
     today,
+    layout: parseHomeLayout(user.homeLayout) ?? DEFAULT_HOME_LAYOUT,
   });
 });

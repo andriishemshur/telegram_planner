@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import type {
+  homeSectionId,
   inboxSource,
   inboxStatus,
   inboxType,
@@ -14,6 +15,7 @@ export type InboxSource = z.infer<typeof inboxSource>;
 export type TaskStatus = z.infer<typeof taskStatus>;
 export type TaskPriority = z.infer<typeof taskPriority>;
 export type ProjectStatus = z.infer<typeof projectStatus>;
+export type HomeSectionId = z.infer<typeof homeSectionId>;
 
 // API wire shapes (camelCase, timestamps as ISO-8601 UTC strings, dueDate as YYYY-MM-DD)
 
@@ -26,6 +28,8 @@ export type ApiUser = {
   timezone: string;
   remindersEnabled: boolean;
   reminderHour: number;
+  /** null means "use the default layout". */
+  homeLayout: HomeSectionId[] | null;
   createdAt: string;
 };
 
@@ -100,6 +104,8 @@ export type ApiHome = {
   streak: ApiStreak;
   counts: ApiMe['counts'];
   today: string;
+  /** Resolved layout — the user's saved order, or the default. */
+  layout: HomeSectionId[];
 };
 
 export type ApiError = {

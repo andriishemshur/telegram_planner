@@ -200,7 +200,7 @@ export function ProjectDetail() {
           </Field>
           <button
             type="button"
-            className="mt-2 w-full rounded-xl bg-danger/10 py-2.5 text-sm font-semibold text-danger"
+            className="mt-2 w-full rounded-xl border border-line py-2.5 text-sm font-semibold text-ink-2"
             onClick={() => {
               void confirmDialog('Delete this project? Its tasks are kept and detached.').then(
                 (ok) => {
@@ -213,7 +213,7 @@ export function ProjectDetail() {
               );
             }}
           >
-            🗑 Delete project
+            Delete project
           </button>
         </Sheet>
       )}

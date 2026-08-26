@@ -192,7 +192,7 @@ export function TasksTab() {
         <div className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2">
           <button
             type="button"
-            className="rounded-lg bg-danger/90 px-4 py-2 text-xs font-semibold text-white shadow-lg"
+            className="rounded-lg bg-fg px-4 py-2 text-xs font-semibold text-bg shadow-lg"
             onClick={() => {
               void confirmDialog('Delete this task?').then((ok) => {
                 if (ok) {
@@ -202,7 +202,7 @@ export function TasksTab() {
               });
             }}
           >
-            🗑 Delete task
+            Delete task
           </button>
         </div>
       )}

@@ -20,7 +20,7 @@ import { Segmented, relativeTime } from '../../components/Chips';
 import { confirmDialog } from '../../lib/telegram';
 import { TaskSheet, type TaskFormValue } from '../tasks/TaskSheet';
 
-const TYPE_LABEL: Record<InboxType, string> = { note: '📝 Note', idea: '💡 Idea', task: '✅ Task' };
+const TYPE_LABEL: Record<InboxType, string> = { note: 'Note', idea: 'Idea', task: 'Task' };
 
 type SheetState =
   | { kind: 'convert-task'; item: ApiInboxItem }
@@ -120,14 +120,14 @@ export function InboxTab() {
                       </button>
                       <button
                         type="button"
-                        className="rounded-md bg-accent/10 px-2 py-1 text-[12px] font-medium text-accent"
+                        className="rounded-md bg-surface px-2 py-1 text-[12px] font-medium text-ink-2"
                         onClick={() => setSheet({ kind: 'convert-task', item })}
                       >
                         → Task
                       </button>
                       <button
                         type="button"
-                        className="rounded-md bg-accent/10 px-2 py-1 text-[12px] font-medium text-accent"
+                        className="rounded-md bg-surface px-2 py-1 text-[12px] font-medium text-ink-2"
                         onClick={() => {
                           setProjTitle(item.title);
                           setProjGoal(item.body ?? '');
@@ -140,22 +140,22 @@ export function InboxTab() {
                       <button
                         type="button"
                         aria-label="Delete"
-                        className="rounded-md px-2 py-1 text-[12px] text-danger"
+                        className="rounded-md px-2 py-1 text-[12px] text-hint"
                         onClick={() => {
                           void confirmDialog('Delete this inbox item?').then((ok) => {
                             if (ok) deleteInbox.mutate({ id: item.id });
                           });
                         }}
                       >
-                        🗑
+                        Delete
                       </button>
                     </>
                   ) : (
                     <span className="text-[12px] text-hint">
                       {item.convertedTaskId
-                        ? '✅ became a task'
+                        ? 'became a task'
                         : item.convertedProjectId
-                          ? '📁 became a project'
+                          ? 'became a project'
                           : TYPE_LABEL[item.type]}
                     </span>
                   )}

@@ -1,19 +1,52 @@
 @import 'tailwindcss';
 
-/* Telegram theme variables → design tokens. Fallbacks keep the app legible
-   when opened outside Telegram (dev browser). */
+/* ---------------------------------------------------------------------------
+   Rich grayscale.
+
+   The palette is a tonal ramp mixed from the user's own Telegram background
+   and text colours rather than fixed hex values, so it inverts correctly in
+   dark themes and still feels native — the app borrows Telegram's paper and
+   ink, then builds its own greys between them. Hierarchy is carried by tone,
+   weight and space instead of hue.
+
+   `--color-urgent` is the one deliberate exception, and it is still a grey.
+   Swap it for a red here if overdue ever needs to shout; nothing else in the
+   app hardcodes a colour.
+   --------------------------------------------------------------------------- */
 @theme {
   --color-bg: var(--tg-theme-bg-color, #ffffff);
-  --color-fg: var(--tg-theme-text-color, #111111);
-  --color-hint: var(--tg-theme-hint-color, #8a8a8e);
-  --color-link: var(--tg-theme-link-color, #2481cc);
-  --color-accent: var(--tg-theme-button-color, #2481cc);
-  --color-accent-fg: var(--tg-theme-button-text-color, #ffffff);
-  --color-surface: var(--tg-theme-secondary-bg-color, #f2f2f7);
-  --color-card: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #ffffff));
-  --color-danger: #e53935;
-  --color-ok: #34a853;
-  --color-warn: #f9a825;
+  --color-fg: var(--tg-theme-text-color, #0d0d0d);
+  --color-accent-fg: var(--tg-theme-bg-color, #ffffff);
+
+  /* Tonal ramp: ink → paper, in oklab so the steps stay perceptually even. */
+  --color-ink-2: color-mix(in oklab, var(--color-fg) 72%, var(--color-bg));
+  --color-hint: color-mix(in oklab, var(--color-fg) 45%, var(--color-bg));
+  --color-ink-4: color-mix(in oklab, var(--color-fg) 26%, var(--color-bg));
+  --color-line: color-mix(in oklab, var(--color-fg) 12%, var(--color-bg));
+  --color-surface: color-mix(in oklab, var(--color-fg) 6%, var(--color-bg));
+  --color-card: var(--color-bg);
+
+  /* Primary actions are ink, not brand blue — the darkest thing on screen. */
+  --color-accent: var(--color-fg);
+  --color-link: var(--color-ink-2);
+
+  /* Semantic roles, all grey: urgency reads through tone and weight. */
+  --color-urgent: var(--color-fg);
+  --color-ok: var(--color-hint);
+  --color-warn: var(--color-ink-4);
+  --color-danger: var(--color-ink-2);
+}
+
+/* color-mix is widely supported in modern WebViews; these keep the app usable
+   anywhere it is not, instead of collapsing every token to transparent. */
+@supports not (color: color-mix(in oklab, black 50%, white)) {
+  @theme {
+    --color-ink-2: var(--tg-theme-text-color, #333333);
+    --color-hint: var(--tg-theme-hint-color, #8a8a8e);
+    --color-ink-4: var(--tg-theme-hint-color, #b0b0b4);
+    --color-line: var(--tg-theme-secondary-bg-color, #e6e6ea);
+    --color-surface: var(--tg-theme-secondary-bg-color, #f2f2f7);
+  }
 }
 
 html,

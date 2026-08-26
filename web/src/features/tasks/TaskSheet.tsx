@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ApiTask } from '@shared/types';
 import { Field, Sheet, inputClass } from '../../components/Sheet';
 import { Segmented } from '../../components/Chips';
+import { Icon } from '../../components/Icon';
 import { useProjects } from '../../api/hooks';
 
 export type TaskFormValue = {
@@ -70,9 +71,8 @@ export function TaskSheet(props: {
           v.quick ? 'bg-accent text-accent-fg' : 'bg-surface text-hint'
         }`}
       >
-        <span>⚡</span>
+        <Icon name="bolt" size={13} />
         <span>Quick win</span>
-        {v.quick && <span aria-hidden>✓</span>}
       </button>
 
       <Field label="Notes">
@@ -102,9 +102,9 @@ export function TaskSheet(props: {
           value={v.priority}
           onChange={(p) => set('priority', p)}
           options={[
-            { value: 'high', label: '🔴 High' },
-            { value: 'medium', label: '🟡 Medium' },
-            { value: 'low', label: '⚪ Low' },
+            { value: 'high', label: 'High' },
+            { value: 'medium', label: 'Medium' },
+            { value: 'low', label: 'Low' },
           ]}
         />
       </Field>

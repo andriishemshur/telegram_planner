@@ -6,11 +6,13 @@ import { HashRouter, NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import { setSessionExpiredHandler } from './api/client';
 import { usePrefetchTabs, useMe } from './api/hooks';
 import { ToastHost } from './components/Toast';
+import { Icon, type IconName } from './components/Icon';
 import { HomeTab } from './features/home/HomeTab';
 import { InboxTab } from './features/inbox/InboxTab';
 import { TasksTab } from './features/tasks/TasksTab';
 import { ProjectsTab } from './features/projects/ProjectsTab';
 import { ProjectDetail } from './features/projects/ProjectDetail';
+import { SettingsTab } from './features/settings/SettingsTab';
 import { cacheScopeId, insideTelegram, haptics } from './lib/telegram';
 
 const CACHE_MAX_AGE = 24 * 60 * 60 * 1000;
@@ -55,11 +57,11 @@ const persistOptions = {
 function TabBar() {
   const me = useMe();
   const inboxNew = me.data?.counts.inboxNew ?? 0;
-  const tabs = [
-    { to: '/home', icon: '🏠', label: 'Home', badge: 0 },
-    { to: '/inbox', icon: '📥', label: 'Inbox', badge: inboxNew },
-    { to: '/tasks', icon: '☑️', label: 'Tasks', badge: 0 },
-    { to: '/projects', icon: '📁', label: 'Projects', badge: 0 },
+  const tabs: Array<{ to: string; icon: IconName; label: string; badge: number }> = [
+    { to: '/home', icon: 'home', label: 'Home', badge: 0 },
+    { to: '/inbox', icon: 'inbox', label: 'Inbox', badge: inboxNew },
+    { to: '/tasks', icon: 'check', label: 'Tasks', badge: 0 },
+    { to: '/projects', icon: 'folder', label: 'Projects', badge: 0 },
   ];
   return (
     <nav
@@ -72,15 +74,15 @@ function TabBar() {
           to={t.to}
           onClick={() => haptics.tap()}
           className={({ isActive }) =>
-            `relative flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${
-              isActive ? 'text-accent' : 'text-hint'
+            `relative flex flex-1 flex-col items-center gap-1 py-2 text-[11px] ${
+              isActive ? 'font-semibold text-fg' : 'text-hint'
             }`
           }
         >
-          <span className="relative text-lg leading-none">
-            {t.icon}
+          <span className="relative leading-none">
+            <Icon name={t.icon} size={22} />
             {t.badge > 0 && (
-              <span className="absolute -right-2.5 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">
+              <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-fg px-1 text-[10px] font-bold text-bg">
                 {t.badge > 99 ? '99+' : t.badge}
               </span>
             )}
@@ -95,7 +97,7 @@ function TabBar() {
 function SessionExpired() {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 px-8 text-center">
-      <div className="text-3xl">⏰</div>
+      <Icon name="alert" size={32} className="text-ink-4" />
       <p className="text-sm text-hint">Session expired — close and reopen the app.</p>
     </div>
   );
@@ -104,7 +106,7 @@ function SessionExpired() {
 function NotInTelegram() {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 px-8 text-center">
-      <div className="text-4xl">📋</div>
+      <Icon name="check" size={40} className="text-ink-4" />
       <h1 className="text-lg font-semibold">Planner</h1>
       <p className="text-sm text-hint">
         This app lives inside Telegram. Open it from your planner bot's menu button.
@@ -131,6 +133,7 @@ function Shell() {
             <Route path="/tasks" element={<TasksTab />} />
             <Route path="/projects" element={<ProjectsTab />} />
             <Route path="/projects/:id" element={<ProjectDetail />} />
+            <Route path="/settings" element={<SettingsTab />} />
             <Route path="*" element={<Navigate to="/home" replace />} />
           </Routes>
         </main>

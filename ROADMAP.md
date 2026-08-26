@@ -134,7 +134,7 @@ page of inbox. Saves one full round trip on open.
 Depends on taste more than engineering. [DESIGN.md §9](DESIGN.md) lists all eleven known
 rough edges; these are the five with the highest visual return.
 
-### 2.1 Replace emoji with a real icon set ⭐
+### 2.1 Replace emoji with a real icon set ⭐ ✅ *shipped 2026-08-26*
 
 Emoji in the tab bar and buttons render differently on every OS and can't be weighted or
 recolored. A small inline SVG set (~12 icons, stroked, `currentColor`) instantly makes
@@ -386,7 +386,9 @@ personalized dashboard. Moved ahead of the design and safety sprints because it'
 item on this whole roadmap backed by an actual person hitting actual friction, not my own
 speculation — that signal outranks everything else here.
 
-**Sprint 3 — "make it look designed" (2–3 days). ← next.** Icons (2.1), date picker (2.2),
+**Sprint 3 — "make it look designed" (2–3 days). ✅ Largely done 2026-08-26** — grayscale
+palette, inline SVG icon set and the settings screen all shipped. Remaining from this
+sprint: the custom date picker (§2.2). Icons (2.1), date picker (2.2),
 dark-theme contrast (2.3), plus the settings screen (Tier 1) so the app is
 self-sufficient.
 

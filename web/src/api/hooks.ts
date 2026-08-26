@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-query';
 import type {
   ApiHome,
+  HomeSectionId,
   ApiInboxItem,
   ApiList,
   ApiMe,
@@ -14,6 +15,7 @@ import type {
   ApiTask,
   InboxType,
 } from '@shared/types';
+import { DEFAULT_HOME_LAYOUT } from '@shared/home';
 import { api } from './client';
 import { haptics } from '../lib/telegram';
 import { toast } from '../components/Toast';
@@ -44,6 +46,7 @@ function normalizeHome(h: Partial<ApiHome> | undefined): ApiHome {
     streak: h?.streak ?? { days: 0, completedToday: false },
     counts: h?.counts ?? { inboxNew: 0, tasksTodo: 0, tasksOverdue: 0, projectsActive: 0 },
     today: h?.today ?? new Intl.DateTimeFormat('en-CA').format(new Date()),
+    layout: h?.layout ?? DEFAULT_HOME_LAYOUT,
   };
 }
 
@@ -52,6 +55,40 @@ export function useHome() {
     queryKey: ['home'],
     queryFn: async () => normalizeHome(await api<ApiHome>('/api/home')),
     select: normalizeHome,
+  });
+}
+
+export type MePatch = Partial<{
+  timezone: string;
+  remindersEnabled: boolean;
+  reminderHour: number;
+  homeLayout: HomeSectionId[] | null;
+}>;
+
+/**
+ * Settings changes are optimistic on `me` and also refresh `home`, since the
+ * layout lives on the user but drives the dashboard.
+ */
+export function usePatchMe() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (patch: MePatch) => api<{ user: ApiMe['user'] }>('/api/me', { method: 'PATCH', body: patch }),
+    onMutate: async (patch) => {
+      await qc.cancelQueries({ queryKey: ['me'] });
+      const prev = qc.getQueryData<ApiMe>(['me']);
+      if (prev) qc.setQueryData(['me'], { ...prev, user: { ...prev.user, ...patch } });
+      haptics.tap();
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData(['me'], ctx.prev);
+      haptics.error();
+      toast("Couldn't save that setting");
+    },
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ['me'] });
+      void qc.invalidateQueries({ queryKey: ['home'] });
+    },
   });
 }
 

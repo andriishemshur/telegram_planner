@@ -1,3 +1,5 @@
+import { Icon } from './Icon';
+
 export function ListSkeleton({ rows = 5 }: { rows?: number }) {
   return (
     <div className="flex flex-col gap-2 p-4" aria-hidden>
@@ -10,8 +12,8 @@ export function ListSkeleton({ rows = 5 }: { rows?: number }) {
 
 export function EmptyState({ text }: { text: string }) {
   return (
-    <div className="flex flex-col items-center gap-2 px-8 py-16 text-center">
-      <div className="text-3xl">🪺</div>
+    <div className="flex flex-col items-center gap-3 px-8 py-16 text-center">
+      <span className="h-px w-8 bg-line" />
       <p className="text-sm text-hint">{text}</p>
     </div>
   );
@@ -64,7 +66,7 @@ export function StaleBanner() {
 export function ErrorState({ onRetry }: { onRetry: () => void }) {
   return (
     <div className="flex flex-col items-center gap-3 px-8 py-16 text-center">
-      <div className="text-3xl">📡</div>
+      <Icon name="alert" size={28} className="text-ink-4" />
       <p className="text-sm text-hint">Couldn't load this. Check your connection.</p>
       <button
         type="button"

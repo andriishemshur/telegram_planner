@@ -10,9 +10,11 @@ import {
   listState,
 } from '../../components/States';
 import { Field, Sheet, inputClass } from '../../components/Sheet';
+import { Icon } from '../../components/Icon';
 import { TaskRow } from '../tasks/TaskRow';
 import { TaskSheet, type TaskFormValue } from '../tasks/TaskSheet';
-import { DEFAULT_SECTIONS, SECTIONS, tasksFor, type SectionId } from './sections';
+import { SECTIONS, tasksFor } from './sections';
+import type { HomeSectionId } from '@shared/types';
 
 function greeting(hour: number): string {
   if (hour < 5) return 'Still up';
@@ -30,8 +32,8 @@ function StreakChip({ streak }: { streak: ApiHome['streak'] }) {
   if (streak.days === 0) return null;
   return (
     <span
-      className={`shrink-0 rounded-full px-2 py-1 text-[12px] font-semibold ${
-        streak.completedToday ? 'bg-accent/15 text-accent' : 'bg-surface text-hint'
+      className={`flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[12px] font-semibold ${
+        streak.completedToday ? 'bg-fg text-bg' : 'bg-surface text-hint'
       }`}
       title={
         streak.completedToday
@@ -39,7 +41,8 @@ function StreakChip({ streak }: { streak: ApiHome['streak'] }) {
           : `${streak.days}-day streak — nothing done today yet`
       }
     >
-      🔥 {streak.days}
+      <Icon name="flame" size={12} />
+      {streak.days}
     </span>
   );
 }
@@ -129,8 +132,8 @@ export function HomeTab() {
 
   const data = home.data!;
   const { counts, today, streak } = data;
-  const layout: SectionId[] = DEFAULT_SECTIONS;
-  const visible = layout.filter((id) => !SECTIONS[id].isEmpty(data));
+  const layout: HomeSectionId[] = data.layout;
+  const visible = layout.filter((id) => SECTIONS[id] && !SECTIONS[id].isEmpty(data));
   const nothingToShow = visible.length === 0;
 
   const summary = [
@@ -163,7 +166,6 @@ export function HomeTab() {
           <h1 className="flex items-center gap-2 text-lg font-semibold">
             <span className="truncate">
               {greeting(new Date().getHours())}
-              {nothingToShow ? ' 👋' : ''}
             </span>
             <StreakChip streak={streak} />
           </h1>
@@ -171,13 +173,23 @@ export function HomeTab() {
             {nothingToShow ? 'Nothing needs you right now.' : summary.join(' · ')}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setQuickAdd(true)}
-          className="shrink-0 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-fg"
-        >
-          + Today
-        </button>
+        <span className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setQuickAdd(true)}
+            className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-fg"
+          >
+            + Today
+          </button>
+          <button
+            type="button"
+            aria-label="Settings"
+            onClick={() => navigate('/settings')}
+            className="flex items-center rounded-lg bg-surface px-2.5 py-2 text-ink-2"
+          >
+            <Icon name="settings" size={16} />
+          </button>
+        </span>
       </header>
 
       {isStale(home) && <StaleBanner />}
@@ -185,10 +197,11 @@ export function HomeTab() {
       <div className="min-h-0 flex-1 overflow-y-auto pb-4">
         {nothingToShow ? (
           <div className="flex flex-col items-center gap-2 px-8 py-16 text-center">
-            <div className="text-3xl">🌤</div>
+            <span className="h-px w-8 bg-line" />
             <p className="text-sm text-hint">
-              Nothing on your plate. Add something with + Today, or capture a thought
-              by messaging the bot.
+              {layout.length === 0
+                ? 'Every section is switched off — turn some back on in Settings.'
+                : 'Nothing on your plate. Add something with + Today, or capture a thought by messaging the bot.'}
             </p>
           </div>
         ) : (
@@ -210,11 +223,11 @@ export function HomeTab() {
                   onClick={() => navigate('/inbox')}
                   className="mx-4 mb-4 flex w-[calc(100%-2rem)] items-center gap-2 rounded-xl bg-surface px-3 py-3 text-left"
                 >
-                  <span className="text-lg">📥</span>
+                  <Icon name="inbox" size={18} className="shrink-0 text-ink-2" />
                   <span className="flex-1 text-[15px]">
                     {counts.inboxNew} new in your inbox
                   </span>
-                  <span className="text-hint">›</span>
+                  <Icon name="chevron" size={16} className="shrink-0 text-hint" />
                 </button>
               );
             }

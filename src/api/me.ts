@@ -21,11 +21,18 @@ meRoutes.patch('/', async (c) => {
   const parsed = await parseBody(c, patchMeSchema);
   if (!parsed.ok) return parsed.response;
   const user = c.get('user');
+  const { homeLayout, ...rest } = parsed.value;
+  // The column is TEXT; an explicit null clears it back to the default layout.
+  const layoutPatch =
+    homeLayout === undefined
+      ? {}
+      : { homeLayout: homeLayout === null ? null : JSON.stringify(homeLayout) };
+
   // users is keyed by the authenticated user's own id — the one table scopedDb
   // doesn't wrap, because it *is* the tenancy root.
   const [row] = await createDb(c.env.DB)
     .update(users)
-    .set({ ...parsed.value, updatedAt: Date.now() })
+    .set({ ...rest, ...layoutPatch, updatedAt: Date.now() })
     .where(eq(users.id, user.id))
     .returning();
   return c.json({ user: userToApi(row!) });

@@ -1,5 +1,6 @@
 import type { ApiTask } from '@shared/types';
 import { DueChip, priorityDot, todayStr } from '../../components/Chips';
+import { Icon } from '../../components/Icon';
 import { usePatchTask } from '../../api/hooks';
 
 export function TaskRow(props: {
@@ -20,10 +21,10 @@ export function TaskRow(props: {
           patchTask.mutate({ id: task.id, patch: { status: done ? 'todo' : 'done' } })
         }
         className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 text-xs ${
-          done ? 'border-ok bg-ok text-white' : 'border-hint/50 text-transparent'
+          done ? 'border-fg bg-fg text-bg' : 'border-hint/50 text-transparent'
         }`}
       >
-        ✓
+        <Icon name="check" size={13} strokeWidth={3} />
       </button>
       <button
         type="button"
@@ -37,10 +38,10 @@ export function TaskRow(props: {
           <span className={`h-2 w-2 rounded-full ${priorityDot[task.priority]}`} />
           {task.quick && (
             <span
-              className="rounded bg-accent/15 px-1.5 py-0.5 text-[11px] font-medium text-accent"
+              className="flex items-center rounded bg-surface px-1 py-0.5 text-ink-2"
               title="Quick win — 10–15 minutes"
             >
-              ⚡
+              <Icon name="bolt" size={11} />
             </span>
           )}
           <DueChip dueDate={task.dueDate} today={todayStr()} />

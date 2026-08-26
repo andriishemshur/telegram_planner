@@ -12,10 +12,11 @@ import {
 import { Field, Sheet, inputClass } from '../../components/Sheet';
 import type { ApiProject } from '@shared/types';
 
+// Status reads through weight and tone: active is ink, the rest recede.
 const STATUS_BADGE: Record<ApiProject['status'], { label: string; cls: string }> = {
-  active: { label: 'Active', cls: 'bg-ok/15 text-ok' },
-  paused: { label: 'Paused', cls: 'bg-warn/15 text-warn' },
-  done: { label: 'Done', cls: 'bg-accent/15 text-accent' },
+  active: { label: 'Active', cls: 'bg-fg text-bg' },
+  paused: { label: 'Paused', cls: 'bg-surface text-ink-2' },
+  done: { label: 'Done', cls: 'bg-surface text-hint line-through' },
   archived: { label: 'Archived', cls: 'bg-surface text-hint' },
 };
 
