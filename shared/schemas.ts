@@ -30,8 +30,12 @@ export const dateString = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD');
 
-const title = z.string().trim().min(1).max(500);
-const longText = z.string().max(10_000);
+const title = z
+  .string()
+  .trim()
+  .min(1, 'Title is required')
+  .max(500, 'Title must be 500 characters or fewer');
+const longText = z.string().max(10_000, 'Must be 10,000 characters or fewer');
 
 const ianaTimezone = z.string().refine(
   (tz) => {

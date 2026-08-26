@@ -16,9 +16,24 @@ import type {
   InboxType,
 } from '@shared/types';
 import { DEFAULT_HOME_LAYOUT } from '@shared/home';
-import { api } from './client';
+import { api, ApiRequestError } from './client';
 import { haptics } from '../lib/telegram';
 import { toast } from '../components/Toast';
+
+/**
+ * The server now sends a specific, actionable reason for 4xx failures
+ * ("Title is required" rather than a generic "validation failed") — see
+ * summarizeIssues() in src/api/helpers.ts. Show that verbatim instead of a
+ * fixed string, so "why didn't this save?" has an actual answer. 5xx/network
+ * failures don't carry anything the user can act on, so those keep the
+ * generic per-mutation fallback text instead of an internal-sounding message.
+ */
+function friendlyMessage(err: unknown, fallback: string): string {
+  if (err instanceof ApiRequestError && err.status >= 400 && err.status < 500) {
+    return err.message;
+  }
+  return fallback;
+}
 
 export type ProjectWithProgress = ApiProject & {
   progress: { done: number; total: number };
@@ -80,10 +95,10 @@ export function usePatchMe() {
       haptics.tap();
       return { prev };
     },
-    onError: (_e, _v, ctx) => {
+    onError: (err, _v, ctx) => {
       if (ctx?.prev) qc.setQueryData(['me'], ctx.prev);
       haptics.error();
-      toast("Couldn't save that setting");
+      toast(friendlyMessage(err, "Couldn't save that setting"));
     },
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ['me'] });
@@ -185,10 +200,10 @@ function useOptimistic<TVars>(opts: {
       haptics[opts.haptic ?? 'tap']();
       return { snapshot };
     },
-    onError: (_err, _vars, ctx) => {
+    onError: (err, _vars, ctx) => {
       for (const [key, data] of ctx?.snapshot ?? []) qc.setQueryData(key, data);
       haptics.error();
-      toast(opts.errorText);
+      toast(friendlyMessage(err, opts.errorText));
     },
     onSuccess: () => opts.onDone?.(),
     onSettled: () => {
@@ -296,9 +311,9 @@ export function useCreateTask(onDone?: () => void) {
         void qc.invalidateQueries({ queryKey: key });
       }
     },
-    onError: () => {
+    onError: (err) => {
       haptics.error();
-      toast("Couldn't create the task");
+      toast(friendlyMessage(err, "Couldn't create the task"));
     },
   });
 }
@@ -368,9 +383,9 @@ export function useConvertInbox(onDone?: () => void) {
         void qc.invalidateQueries({ queryKey: key });
       }
     },
-    onError: () => {
+    onError: (err) => {
       haptics.error();
-      toast("Couldn't convert the item");
+      toast(friendlyMessage(err, "Couldn't convert the item"));
     },
   });
 }
@@ -386,9 +401,9 @@ export function useCreateInbox(onDone?: () => void) {
       void qc.invalidateQueries({ queryKey: ['inbox'] });
       void qc.invalidateQueries({ queryKey: ['me'] });
     },
-    onError: () => {
+    onError: (err) => {
       haptics.error();
-      toast("Couldn't add the item");
+      toast(friendlyMessage(err, "Couldn't add the item"));
     },
   });
 }
@@ -414,9 +429,9 @@ export function useCreateProject(onDone?: () => void) {
       void qc.invalidateQueries({ queryKey: ['projects'] });
       void qc.invalidateQueries({ queryKey: ['me'] });
     },
-    onError: () => {
+    onError: (err) => {
       haptics.error();
-      toast("Couldn't create the project");
+      toast(friendlyMessage(err, "Couldn't create the project"));
     },
   });
 }

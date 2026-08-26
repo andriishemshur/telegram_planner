@@ -57,6 +57,23 @@ describe('PATCH semantics', () => {
     expect((await c.patch(`/api/tasks/${task.id}`, { priority: 'urgent' })).status).toBe(422);
     expect((await c.patch(`/api/tasks/${task.id}`, { dueDate: 'tomorrow' })).status).toBe(422);
   });
+
+  it('gives a specific, actionable reason for a missing title — not a generic failure', async () => {
+    const res = await c.post('/api/tasks', { title: '   ' });
+    expect(res.status).toBe(422);
+    const body = (await res.json()) as { error: { code: string; message: string; details: unknown } };
+    expect(body.error.code).toBe('validation_failed');
+    expect(body.error.message).toBe('Title is required');
+    expect(body.error.message).not.toMatch(/request failed validation/i);
+    expect(body.error.details).toBeDefined();
+  });
+
+  it('names the field for a non-title validation failure', async () => {
+    const res = await c.post('/api/tasks', { title: 'ok', notes: 'x'.repeat(10_001) });
+    expect(res.status).toBe(422);
+    const body = (await res.json()) as { error: { message: string } };
+    expect(body.error.message).toMatch(/^Notes:/);
+  });
 });
 
 describe('filters and sorting', () => {

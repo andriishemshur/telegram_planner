@@ -15,10 +15,21 @@ export function Sheet(props: {
   const { title, onClose, action, children } = props;
   const onBack = useCallback(() => onClose(), [onClose]);
   useBackButton(onBack);
+
+  // Telegram's MainButton.disable() should already block the tap on its own,
+  // but that's a native call we don't control — a guard here means a tap that
+  // slips through anyway (or a stale button state) still can't submit invalid
+  // data. Cheap, and it turns "hit the server, get a 422" into "nothing
+  // happens" for the one case that should never reach the network at all.
+  const enabled = action.enabled ?? true;
+  const guardedOnClick = useCallback(() => {
+    if (enabled && !action.busy) action.onClick();
+  }, [enabled, action.busy, action.onClick]);
+
   useMainButton({
     text: action.text,
-    onClick: action.onClick,
-    enabled: action.enabled ?? true,
+    onClick: guardedOnClick,
+    enabled,
     progress: action.busy ?? false,
   });
 
@@ -44,8 +55,8 @@ export function Sheet(props: {
         {!hasMainButton && (
           <button
             type="button"
-            disabled={!(action.enabled ?? true) || action.busy}
-            onClick={action.onClick}
+            disabled={!enabled || action.busy}
+            onClick={guardedOnClick}
             className="mt-4 w-full rounded-xl bg-accent py-3 text-sm font-semibold text-accent-fg disabled:opacity-50"
           >
             {action.busy ? '…' : action.text}
