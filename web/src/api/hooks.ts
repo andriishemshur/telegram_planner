@@ -28,8 +28,31 @@ export function useMe() {
   return useQuery({ queryKey: ['me'], queryFn: () => api<ApiMe>('/api/me') });
 }
 
+/**
+ * Fill in anything a payload is missing. Cached responses can outlive the code
+ * that produced them, and a screen that renders half a dashboard beats one that
+ * throws on `undefined.length`.
+ */
+function normalizeHome(h: Partial<ApiHome> | undefined): ApiHome {
+  return {
+    overdue: h?.overdue ?? [],
+    dueToday: h?.dueToday ?? [],
+    quickWins: h?.quickWins ?? [],
+    highPriority: h?.highPriority ?? [],
+    noDate: h?.noDate ?? [],
+    projects: h?.projects ?? [],
+    streak: h?.streak ?? { days: 0, completedToday: false },
+    counts: h?.counts ?? { inboxNew: 0, tasksTodo: 0, tasksOverdue: 0, projectsActive: 0 },
+    today: h?.today ?? new Intl.DateTimeFormat('en-CA').format(new Date()),
+  };
+}
+
 export function useHome() {
-  return useQuery({ queryKey: ['home'], queryFn: () => api<ApiHome>('/api/home') });
+  return useQuery({
+    queryKey: ['home'],
+    queryFn: async () => normalizeHome(await api<ApiHome>('/api/home')),
+    select: normalizeHome,
+  });
 }
 
 export function useInbox(status: 'new' | 'processed') {
@@ -75,7 +98,7 @@ export function usePrefetchTabs(): void {
     const timer = setTimeout(() => {
       void qc.prefetchQuery({
         queryKey: ['home'],
-        queryFn: () => api<ApiHome>('/api/home'),
+        queryFn: async () => normalizeHome(await api<ApiHome>('/api/home')),
       });
       void qc.prefetchQuery({
         queryKey: ['inbox', 'new'],
@@ -147,35 +170,40 @@ function patchList<T extends { id: string }>(
   }
 }
 
+/** Every task-bearing list on the dashboard. */
+const HOME_TASK_SECTIONS = [
+  'overdue',
+  'dueToday',
+  'quickWins',
+  'highPriority',
+  'noDate',
+] as const;
+
 /**
- * The dashboard holds tasks in three named sections rather than one list, so
+ * The dashboard holds tasks in several named sections rather than one list, so
  * optimistic edits have to reach into each of them. Completing a task from Home
  * should feel as immediate as completing it from the Tasks tab.
  */
+function mapHomeSections(
+  qc: ReturnType<typeof useQueryClient>,
+  fn: (list: ApiTask[]) => ApiTask[],
+): void {
+  const home = qc.getQueryData<ApiHome>(['home']);
+  if (!home) return;
+  const next = { ...home };
+  for (const key of HOME_TASK_SECTIONS) next[key] = fn(home[key] ?? []);
+  qc.setQueryData(['home'], next);
+}
+
 function patchHome(
   qc: ReturnType<typeof useQueryClient>,
   apply: (t: ApiTask) => ApiTask,
 ): void {
-  const home = qc.getQueryData<ApiHome>(['home']);
-  if (!home) return;
-  qc.setQueryData(['home'], {
-    ...home,
-    overdue: home.overdue.map(apply),
-    dueToday: home.dueToday.map(apply),
-    quickWins: home.quickWins.map(apply),
-  });
+  mapHomeSections(qc, (list) => list.map(apply));
 }
 
 function removeFromHome(qc: ReturnType<typeof useQueryClient>, id: string): void {
-  const home = qc.getQueryData<ApiHome>(['home']);
-  if (!home) return;
-  const drop = (list: ApiTask[]) => list.filter((t) => t.id !== id);
-  qc.setQueryData(['home'], {
-    ...home,
-    overdue: drop(home.overdue),
-    dueToday: drop(home.dueToday),
-    quickWins: drop(home.quickWins),
-  });
+  mapHomeSections(qc, (list) => list.filter((t) => t.id !== id));
 }
 
 // ---- task mutations --------------------------------------------------------

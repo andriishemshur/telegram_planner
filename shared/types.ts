@@ -83,11 +83,21 @@ export type ApiProject = {
 
 export type ApiList<T> = { items: T[]; nextCursor: string | null };
 
+export type ApiProjectWithProgress = ApiProject & {
+  progress: { done: number; total: number };
+};
+
+export type ApiStreak = { days: number; completedToday: boolean };
+
 /** Everything the Home dashboard needs, in one round trip. */
 export type ApiHome = {
   overdue: ApiTask[];
   dueToday: ApiTask[];
   quickWins: ApiTask[];
+  highPriority: ApiTask[];
+  noDate: ApiTask[];
+  projects: ApiProjectWithProgress[];
+  streak: ApiStreak;
   counts: ApiMe['counts'];
   today: string;
 };

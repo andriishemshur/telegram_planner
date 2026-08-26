@@ -58,6 +58,23 @@ export function TaskSheet(props: {
           autoFocus
         />
       </Field>
+
+      {/* Sits directly under the title on purpose: the title autofocuses, so the
+          keyboard covers everything further down and anything below the fold is
+          effectively invisible. This was why the flag went unused entirely. */}
+      <button
+        type="button"
+        onClick={() => set('quick', !v.quick)}
+        aria-pressed={v.quick}
+        className={`mb-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium ${
+          v.quick ? 'bg-accent text-accent-fg' : 'bg-surface text-hint'
+        }`}
+      >
+        <span>⚡</span>
+        <span>Quick win</span>
+        {v.quick && <span aria-hidden>✓</span>}
+      </button>
+
       <Field label="Notes">
         <textarea
           className={`${inputClass} min-h-20 resize-y`}
@@ -91,28 +108,6 @@ export function TaskSheet(props: {
           ]}
         />
       </Field>
-      <button
-        type="button"
-        onClick={() => set('quick', !v.quick)}
-        aria-pressed={v.quick}
-        className={`mb-3 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left ${
-          v.quick ? 'bg-accent/10' : 'bg-surface'
-        }`}
-      >
-        <span className="text-lg">⚡</span>
-        <span className="flex-1">
-          <span className={`block text-[15px] ${v.quick ? 'text-accent' : ''}`}>Quick win</span>
-          <span className="block text-[12px] text-hint">Doable in 10–15 minutes</span>
-        </span>
-        <span
-          className={`flex h-6 w-6 items-center justify-center rounded-full border-2 text-xs ${
-            v.quick ? 'border-accent bg-accent text-accent-fg' : 'border-hint/50 text-transparent'
-          }`}
-        >
-          ✓
-        </span>
-      </button>
-
       <Field label="Due date">
         <input
           type="date"

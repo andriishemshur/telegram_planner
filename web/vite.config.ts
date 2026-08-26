@@ -8,8 +8,11 @@ import pkg from './package.json' with { type: 'json' };
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   define: {
-    // Busts the persisted query cache when a deploy changes response shapes
-    __APP_VERSION__: JSON.stringify(pkg.version),
+    // Busts the persisted query cache on every build. Deliberately not the
+    // hand-maintained package version: forgetting to bump it lets an old
+    // cached response shape rehydrate into new code, which white-screens the
+    // app. Costs one skeleton load after each deploy — a trade worth making.
+    __BUILD_ID__: JSON.stringify(`${pkg.version}-${Date.now()}`),
   },
   resolve: {
     alias: {

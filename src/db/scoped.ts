@@ -161,6 +161,11 @@ export function scopedDb(db: Db, userId: string) {
         projectId?: string;
         due?: 'today' | 'overdue' | 'week';
         quick?: boolean;
+        priority?: TaskPriority;
+        /** Only tasks with no due date at all. */
+        undated?: boolean;
+        /** Exclude completed work, whatever the other filters say. */
+        open?: boolean;
         q?: string;
         limit: number;
         cursor?: string;
@@ -168,7 +173,10 @@ export function scopedDb(db: Db, userId: string) {
       }): Promise<TaskRow[]> => {
         const conds = [mine.tasks, notDeleted.tasks];
         if (opts.status) conds.push(eq(tasks.status, opts.status));
+        if (opts.open) conds.push(sql`${tasks.status} != 'done'`);
         if (opts.quick !== undefined) conds.push(eq(tasks.quick, opts.quick));
+        if (opts.priority) conds.push(eq(tasks.priority, opts.priority));
+        if (opts.undated) conds.push(isNull(tasks.dueDate));
         if (opts.projectId) conds.push(eq(tasks.projectId, opts.projectId));
         if (opts.due === 'today') conds.push(eq(tasks.dueDate, opts.today));
         if (opts.due === 'overdue')
@@ -286,6 +294,25 @@ export function scopedDb(db: Db, userId: string) {
           .where(and(eq(tasks.id, id), mine.tasks, notDeleted.tasks))
           .returning({ id: tasks.id });
         return row !== undefined;
+      },
+
+      /**
+       * Completion timestamps since `sinceMs`, newest first — raw epoch ms so the
+       * caller can bucket them into the user's own local dates. Deleted tasks
+       * still count: you did the work, tidying up afterwards shouldn't erase it.
+       */
+      completionsSince: async (sinceMs: number): Promise<number[]> => {
+        const rows = await db
+          .select({ completedAt: tasks.completedAt })
+          .from(tasks)
+          .where(
+            and(
+              mine.tasks,
+              sql`${tasks.completedAt} is not null and ${tasks.completedAt} >= ${sinceMs}`,
+            ),
+          )
+          .orderBy(desc(tasks.completedAt));
+        return rows.map((r) => r.completedAt!).filter((v) => v !== null);
       },
     },
 

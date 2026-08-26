@@ -42,7 +42,7 @@ const persister = createSyncStoragePersister({
 const persistOptions = {
   persister,
   maxAge: CACHE_MAX_AGE,
-  buster: __APP_VERSION__,
+  buster: __BUILD_ID__,
   dehydrateOptions: {
     // Only successful results are worth keeping. Without this, one failed
     // refetch on a bad connection overwrites good cached data with an error

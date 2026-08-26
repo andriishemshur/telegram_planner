@@ -122,3 +122,98 @@ describe('/api/home', () => {
     expect(res.status).toBe(401);
   });
 });
+
+describe('/api/home extra sections', () => {
+  it('surfaces undated open work that no other section claims', async () => {
+    const cc = await clientFor({ id: 1101, first_name: 'Undated' });
+    c = cc;
+    const undated = await mk({ title: 'no date at all' });
+
+    const h = await home(cc);
+    expect(h.noDate.map((t) => t.id)).toEqual([undated.id]);
+  });
+
+  it('lists high-priority work separately', async () => {
+    const cc = await clientFor({ id: 1102, first_name: 'HighPri' });
+    c = cc;
+    const high = await mk({ title: 'important', priority: 'high' });
+    await mk({ title: 'ordinary', priority: 'medium' });
+
+    const h = await home(cc);
+    expect(h.highPriority.map((t) => t.id)).toEqual([high.id]);
+  });
+
+  it('claims each task for exactly one section, urgency first', async () => {
+    const cc = await clientFor({ id: 1103, first_name: 'Claim' });
+    c = cc;
+    // Qualifies for overdue, quick AND high — must appear only under overdue.
+    const everything = await mk({
+      title: 'overdue quick important',
+      dueDate: yesterday,
+      quick: true,
+      priority: 'high',
+    });
+    // Qualifies for quick and undated — quick is listed first, so it wins.
+    const quickUndated = await mk({ title: 'quick no date', quick: true });
+
+    const h = await home(cc);
+    const bucketsOf = (id: string) =>
+      (['overdue', 'dueToday', 'quickWins', 'highPriority', 'noDate'] as const).filter((k) =>
+        h[k].some((t) => t.id === id),
+      );
+
+    expect(bucketsOf(everything.id)).toEqual(['overdue']);
+    expect(bucketsOf(quickUndated.id)).toEqual(['quickWins']);
+  });
+
+  it('includes active projects with their progress', async () => {
+    const cc = await clientFor({ id: 1104, first_name: 'Proj' });
+    c = cc;
+    const res = await cc.post('/api/projects', { title: 'Move flat' });
+    const projectId = ((await res.json()) as { project: { id: string } }).project.id;
+    const t1 = await mk({ title: 'pack', projectId });
+    await mk({ title: 'book van', projectId });
+    await cc.patch(`/api/tasks/${t1.id}`, { status: 'done' });
+
+    const h = await home(cc);
+    const p = h.projects.find((x) => x.id === projectId)!;
+    expect(p.title).toBe('Move flat');
+    expect(p.progress).toEqual({ done: 1, total: 2 });
+  });
+
+  it('excludes archived and completed projects from the projects section', async () => {
+    const cc = await clientFor({ id: 1105, first_name: 'Archived' });
+    c = cc;
+    const res = await cc.post('/api/projects', { title: 'Old thing' });
+    const projectId = ((await res.json()) as { project: { id: string } }).project.id;
+    await cc.patch(`/api/projects/${projectId}`, { status: 'archived' });
+
+    const h = await home(cc);
+    expect(h.projects.map((p) => p.id)).not.toContain(projectId);
+  });
+
+  it('reports a streak that reflects completions', async () => {
+    const cc = await clientFor({ id: 1106, first_name: 'Streaky' });
+    c = cc;
+    const fresh = await home(cc);
+    expect(fresh.streak).toEqual({ days: 0, completedToday: false });
+
+    const t = await mk({ title: 'do a thing' });
+    await cc.patch(`/api/tasks/${t.id}`, { status: 'done' });
+
+    const after = await home(cc);
+    expect(after.streak.completedToday).toBe(true);
+    expect(after.streak.days).toBe(1);
+  });
+
+  it('keeps completed work out of every task section', async () => {
+    const cc = await clientFor({ id: 1107, first_name: 'NoDone' });
+    c = cc;
+    const t = await mk({ title: 'finished', priority: 'high', quick: true });
+    await cc.patch(`/api/tasks/${t.id}`, { status: 'done' });
+
+    const h = await home(cc);
+    const all = [...h.overdue, ...h.dueToday, ...h.quickWins, ...h.highPriority, ...h.noDate];
+    expect(all.map((x) => x.id)).not.toContain(t.id);
+  });
+});
