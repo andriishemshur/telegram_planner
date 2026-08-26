@@ -8,6 +8,7 @@ import { registerCallbacks } from './callbacks';
 export type BotDeps = {
   db: Db;
   appUrl: string;
+  encryptionKey: CryptoKey;
 };
 
 // One getMe per isolate; handlers close over per-request deps, so the Bot

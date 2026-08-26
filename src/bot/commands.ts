@@ -37,7 +37,7 @@ export function registerCommands(bot: Bot, deps: BotDeps): void {
   bot.command('inbox', async (ctx) => {
     if (!ctx.from) return;
     const user = await upsertTelegramUser(deps.db, ctx.from);
-    const data = scopedDb(deps.db, user.id);
+    const data = scopedDb(deps.db, user.id, deps.encryptionKey);
     const counts = await data.counts(todayInTz(user.timezone));
     const recent = await data.inbox.list({ status: 'new', limit: 5 });
     const lines =
@@ -53,7 +53,7 @@ export function registerCommands(bot: Bot, deps: BotDeps): void {
   bot.command('today', async (ctx) => {
     if (!ctx.from) return;
     const user = await upsertTelegramUser(deps.db, ctx.from);
-    const data = scopedDb(deps.db, user.id);
+    const data = scopedDb(deps.db, user.id, deps.encryptionKey);
     const today = todayInTz(user.timezone);
     const [overdue, dueToday] = await Promise.all([
       data.tasks.list({ due: 'overdue', limit: 15, today }),

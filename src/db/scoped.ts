@@ -1,10 +1,11 @@
-import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, max, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, lt, max, sql } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import type { Db } from './client';
 import { inboxItems, projects, tasks, users } from './schema';
 import { newId } from '../lib/ids';
 import { nextPosition } from '../lib/position';
 import { addDays } from '../lib/dates';
+import { decryptField, encryptField } from '../lib/crypto';
 import type {
   InboxType,
   ProjectStatus,
@@ -33,10 +34,25 @@ function applyTaskStatus(
 }
 
 /**
+ * A capped over-fetch for search. Title/notes/body live encrypted at rest
+ * (see src/lib/crypto.ts), so "contains" matching can no longer happen in SQL
+ * — it happens in application code after decrypting. This keeps a search
+ * cheap and correct at personal-planner scale (hundreds of rows) without
+ * doing full-dataset decryption on every query; it does mean a search over a
+ * genuinely huge task list would only cover the most relevant 300 by the
+ * normal sort order, not the entire history. Revisit only if that ever bites.
+ */
+const SEARCH_SCAN_CAP = 300;
+
+/**
  * All data access for one authenticated user. Every query filters by userId;
  * raw db.select() calls in route handlers are a code smell — use this.
+ *
+ * `key` encrypts/decrypts task, inbox and project text content at the
+ * boundary here, so nothing above this module (routes, the bot, the cron
+ * digest) ever sees or has to think about ciphertext.
  */
-export function scopedDb(db: Db, userId: string) {
+export function scopedDb(db: Db, userId: string, key: CryptoKey) {
   const notDeleted = {
     inbox: isNull(inboxItems.deletedAt),
     tasks: isNull(tasks.deletedAt),
@@ -49,8 +65,22 @@ export function scopedDb(db: Db, userId: string) {
     projects: eq(projects.userId, userId),
   };
 
+  const enc = (v: string | null) => encryptField(key, v);
+  const dec = (v: string | null) => decryptField(key, v);
+
+  async function decInbox(row: InboxRow): Promise<InboxRow> {
+    return { ...row, title: (await dec(row.title))!, body: await dec(row.body) };
+  }
+  async function decTask(row: TaskRow): Promise<TaskRow> {
+    return { ...row, title: (await dec(row.title))!, notes: await dec(row.notes) };
+  }
+  async function decProject(row: ProjectRow): Promise<ProjectRow> {
+    return { ...row, title: (await dec(row.title))!, goal: await dec(row.goal), notes: await dec(row.notes) };
+  }
+
   return {
     async counts(today: string) {
+      // Content-free: only status/due_date, never touches encrypted columns.
       const [row] = await db
         .select({
           inboxNew: sql<number>`(select count(*) from ${inboxItems}
@@ -78,12 +108,13 @@ export function scopedDb(db: Db, userId: string) {
         const status = opts.status ?? 'new';
         if (status !== 'all') conds.push(eq(inboxItems.status, status));
         if (opts.cursor) conds.push(lt(inboxItems.id, opts.cursor));
-        return db
+        const rows = await db
           .select()
           .from(inboxItems)
           .where(and(...conds))
           .orderBy(desc(inboxItems.id))
           .limit(opts.limit);
+        return Promise.all(rows.map(decInbox));
       },
 
       get: async (id: string): Promise<InboxRow | undefined> => {
@@ -91,7 +122,7 @@ export function scopedDb(db: Db, userId: string) {
           .select()
           .from(inboxItems)
           .where(and(eq(inboxItems.id, id), mine.inbox, notDeleted.inbox));
-        return row;
+        return row && decInbox(row);
       },
 
       create: async (data: {
@@ -107,8 +138,8 @@ export function scopedDb(db: Db, userId: string) {
           .values({
             id: newId(),
             userId,
-            title: data.title,
-            body: data.body ?? null,
+            title: (await enc(data.title))!,
+            body: await enc(data.body ?? null),
             type: data.type ?? 'note',
             source: data.source,
             telegramMessageId: data.telegramMessageId ?? null,
@@ -116,19 +147,22 @@ export function scopedDb(db: Db, userId: string) {
             updatedAt: now,
           })
           .returning();
-        return row!;
+        return decInbox(row!);
       },
 
       update: async (
         id: string,
         patch: { title?: string; body?: string | null; type?: InboxType },
       ): Promise<InboxRow | undefined> => {
+        const set: Record<string, unknown> = { ...patch, updatedAt: Date.now() };
+        if (patch.title !== undefined) set.title = await enc(patch.title);
+        if (patch.body !== undefined) set.body = await enc(patch.body);
         const [row] = await db
           .update(inboxItems)
-          .set({ ...patch, updatedAt: Date.now() })
+          .set(set)
           .where(and(eq(inboxItems.id, id), mine.inbox, notDeleted.inbox))
           .returning();
-        return row;
+        return row && decInbox(row);
       },
 
       softDelete: async (id: string): Promise<boolean> => {
@@ -151,7 +185,7 @@ export function scopedDb(db: Db, userId: string) {
           .set({ status: 'processed', processedAt: now, updatedAt: now, ...link })
           .where(and(eq(inboxItems.id, id), mine.inbox, notDeleted.inbox))
           .returning();
-        return row;
+        return row && decInbox(row);
       },
     },
 
@@ -185,14 +219,11 @@ export function scopedDb(db: Db, userId: string) {
           conds.push(
             sql`${tasks.dueDate} is not null and ${tasks.dueDate} >= ${opts.today} and ${tasks.dueDate} <= ${addDays(opts.today, 6)}`,
           );
-        if (opts.q) {
-          const like = `%${opts.q.replaceAll('%', '\\%').replaceAll('_', '\\_')}%`;
-          conds.push(
-            sql`(${tasks.title} like ${like} escape '\\' or ${tasks.notes} like ${like} escape '\\')`,
-          );
-        }
         if (opts.cursor) conds.push(gt(tasks.id, opts.cursor));
-        return db
+
+        // title/notes are ciphertext at rest, so `q` can no longer be a SQL
+        // LIKE — over-fetch a bounded batch, decrypt, then filter in memory.
+        const rows = await db
           .select()
           .from(tasks)
           .where(and(...conds))
@@ -204,7 +235,17 @@ export function scopedDb(db: Db, userId: string) {
             asc(tasks.position),
             asc(tasks.id),
           )
-          .limit(opts.limit);
+          .limit(opts.q ? SEARCH_SCAN_CAP : opts.limit);
+
+        const decrypted = await Promise.all(rows.map(decTask));
+        if (!opts.q) return decrypted;
+
+        const needle = opts.q.toLowerCase();
+        return decrypted
+          .filter(
+            (t) => t.title.toLowerCase().includes(needle) || (t.notes ?? '').toLowerCase().includes(needle),
+          )
+          .slice(0, opts.limit);
       },
 
       get: async (id: string): Promise<TaskRow | undefined> => {
@@ -212,7 +253,7 @@ export function scopedDb(db: Db, userId: string) {
           .select()
           .from(tasks)
           .where(and(eq(tasks.id, id), mine.tasks, notDeleted.tasks));
-        return row;
+        return row && decTask(row);
       },
 
       create: async (data: {
@@ -237,8 +278,8 @@ export function scopedDb(db: Db, userId: string) {
           .values({
             id: data.id ?? newId(),
             userId,
-            title: data.title,
-            notes: data.notes ?? null,
+            title: (await enc(data.title))!,
+            notes: await enc(data.notes ?? null),
             status,
             priority: data.priority ?? 'medium',
             quick: data.quick ?? false,
@@ -251,7 +292,7 @@ export function scopedDb(db: Db, userId: string) {
             completedAt: status === 'done' ? now : null,
           })
           .returning();
-        return row!;
+        return decTask(row!);
       },
 
       update: async (
@@ -277,13 +318,16 @@ export function scopedDb(db: Db, userId: string) {
           patch.status,
           now,
         );
-        const { status: _drop, ...rest } = patch;
+        const { status: _drop, title, notes, ...rest } = patch;
+        const set: Record<string, unknown> = { ...rest, ...statusChange, updatedAt: now };
+        if (title !== undefined) set.title = await enc(title);
+        if (notes !== undefined) set.notes = await enc(notes);
         const [row] = await db
           .update(tasks)
-          .set({ ...rest, ...statusChange, updatedAt: now })
+          .set(set)
           .where(and(eq(tasks.id, id), mine.tasks, notDeleted.tasks))
           .returning();
-        return row;
+        return row && decTask(row);
       },
 
       softDelete: async (id: string): Promise<boolean> => {
@@ -300,6 +344,7 @@ export function scopedDb(db: Db, userId: string) {
        * Completion timestamps since `sinceMs`, newest first — raw epoch ms so the
        * caller can bucket them into the user's own local dates. Deleted tasks
        * still count: you did the work, tidying up afterwards shouldn't erase it.
+       * Content-free (only completed_at), no decryption needed.
        */
       completionsSince: async (sinceMs: number): Promise<number[]> => {
         const rows = await db
@@ -320,11 +365,12 @@ export function scopedDb(db: Db, userId: string) {
       list: async (opts: { status?: ProjectStatus }): Promise<ProjectRow[]> => {
         const conds = [mine.projects, notDeleted.projects];
         if (opts.status) conds.push(eq(projects.status, opts.status));
-        return db
+        const rows = await db
           .select()
           .from(projects)
           .where(and(...conds))
           .orderBy(asc(projects.position), asc(projects.id));
+        return Promise.all(rows.map(decProject));
       },
 
       get: async (id: string): Promise<ProjectRow | undefined> => {
@@ -332,15 +378,16 @@ export function scopedDb(db: Db, userId: string) {
           .select()
           .from(projects)
           .where(and(eq(projects.id, id), mine.projects, notDeleted.projects));
-        return row;
+        return row && decProject(row);
       },
 
       tasksOf: async (projectId: string): Promise<TaskRow[]> => {
-        return db
+        const rows = await db
           .select()
           .from(tasks)
           .where(and(eq(tasks.projectId, projectId), mine.tasks, notDeleted.tasks))
           .orderBy(asc(tasks.position), asc(tasks.id));
+        return Promise.all(rows.map(decTask));
       },
 
       taskProgress: async (
@@ -383,11 +430,11 @@ export function scopedDb(db: Db, userId: string) {
           .values({
             id: data.id ?? newId(),
             userId,
-            title: data.title,
-            goal: data.goal ?? null,
+            title: (await enc(data.title))!,
+            goal: await enc(data.goal ?? null),
             status,
             dueDate: data.dueDate ?? null,
-            notes: data.notes ?? null,
+            notes: await enc(data.notes ?? null),
             position: nextPosition(maxRow?.m ?? null),
             sourceInboxId: data.sourceInboxId ?? null,
             createdAt: now,
@@ -395,7 +442,7 @@ export function scopedDb(db: Db, userId: string) {
             completedAt: status === 'done' ? now : null,
           })
           .returning();
-        return row!;
+        return decProject(row!);
       },
 
       update: async (
@@ -419,12 +466,17 @@ export function scopedDb(db: Db, userId: string) {
           if (patch.status === 'done') extra.completedAt = now;
           else if (current.status === 'done') extra.completedAt = null;
         }
+        const { title, goal, notes, ...rest } = patch;
+        const set: Record<string, unknown> = { ...rest, ...extra, updatedAt: now };
+        if (title !== undefined) set.title = await enc(title);
+        if (goal !== undefined) set.goal = await enc(goal);
+        if (notes !== undefined) set.notes = await enc(notes);
         const [row] = await db
           .update(projects)
-          .set({ ...patch, ...extra, updatedAt: now })
+          .set(set)
           .where(and(eq(projects.id, id), mine.projects, notDeleted.projects))
           .returning();
-        return row;
+        return row && decProject(row);
       },
 
       /** Soft-deletes the project and detaches its live tasks (never deletes them). */

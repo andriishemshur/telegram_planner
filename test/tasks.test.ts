@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { env } from 'cloudflare:test';
 import { clientFor, type ApiClient } from './helpers';
 import type { ApiTask } from '../shared/types';
 
@@ -125,5 +126,37 @@ describe('projects interplay', () => {
     expect(after.status).toBe(200);
     const body = (await after.json()) as { task: ApiTask };
     expect(body.task.projectId).toBeNull();
+  });
+});
+
+describe('encryption at rest', () => {
+  it('stores title and notes as ciphertext, never plaintext, in the database', async () => {
+    const task = await newTask({
+      title: 'a genuinely private title',
+      notes: 'notes nobody but the API should be able to read',
+    });
+
+    const { results } = await env.DB.prepare('select title, notes from tasks where id = ?1')
+      .bind(task.id)
+      .all<{ title: string; notes: string }>();
+    const raw = results[0]!;
+
+    expect(raw.title).not.toBe('a genuinely private title');
+    expect(raw.title).toMatch(/^v1:/);
+    expect(raw.notes).not.toBe('notes nobody but the API should be able to read');
+    expect(raw.notes).toMatch(/^v1:/);
+
+    // The API path (which is what every real client uses) still sees plaintext.
+    expect(task.title).toBe('a genuinely private title');
+    expect(task.notes).toBe('notes nobody but the API should be able to read');
+  });
+
+  it('still finds a task by search after content is re-encrypted with a fresh IV each write', async () => {
+    const task = await newTask({ title: 'searchable ciphertext target' });
+    await c.patch(`/api/tasks/${task.id}`, { notes: 'unrelated update' });
+
+    const res = await c.get('/api/tasks?q=searchable');
+    const ids = ((await res.json()) as { items: ApiTask[] }).items.map((t) => t.id);
+    expect(ids).toContain(task.id);
   });
 });

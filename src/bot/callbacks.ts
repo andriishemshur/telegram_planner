@@ -15,7 +15,7 @@ export function registerCallbacks(bot: Bot, deps: BotDeps): void {
     const [, action, id] = parts as [string, string, string];
 
     const user = await upsertTelegramUser(deps.db, ctx.from);
-    const data = scopedDb(deps.db, user.id);
+    const data = scopedDb(deps.db, user.id, deps.encryptionKey);
     const item = await data.inbox.get(id);
     // Foreign items are invisible to the scoped lookup, so this one message
     // covers both "deleted" and "not yours"

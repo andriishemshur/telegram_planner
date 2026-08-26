@@ -58,12 +58,42 @@ That's it — builds the app and ships it. The bot and app update within seconds
 ### Back up your data (do this weekly — set a calendar reminder)
 
 ```
-npx wrangler d1 export planner-db --remote --output backup-$(date +%F).sql
+npx wrangler d1 export planner-db-eu --remote --output backup-$(date +%F).sql
 ```
 
 This writes a file like `backup-2026-08-25.sql` into the project folder — your whole
-planner in one file. Keep a few recent ones somewhere safe (iCloud, external drive).
-To restore onto a fresh database: `npx wrangler d1 execute planner-db --remote --file <backup file>`.
+planner in one file, task/note content already encrypted (see **Data protection**
+below — you also need the encryption key to make this backup useful, not just this
+file). Keep a few recent ones somewhere safe (iCloud, external drive).
+To restore onto a fresh database: `npx wrangler d1 execute planner-db-eu --remote --file <backup file>`.
+
+### Data protection
+
+Task, inbox and project **content** (titles, notes, goals) is encrypted at rest with
+AES-256-GCM — even someone with a raw copy of the database (a leaked backup, direct SQL
+access) sees ciphertext, not your tasks. Dates, status, and priority stay unencrypted
+so the app can filter and sort by them.
+
+**What this does not do:** it doesn't hide your data from whoever operates this Worker
+and holds the encryption key — that's a property of who controls the secret, not
+something encryption changes while the app still needs to read your tasks to run the
+daily digest, search, and the Home dashboard. Real end-to-end encryption (where even
+the operator can never read anything) was considered and ruled out — Telegram's own
+Bot API already sees your messages before they reach this app, and true E2E would also
+break search, the digest, and Home entirely. This tradeoff is explained in full in
+`DECISIONS.md`.
+
+**The encryption key is as important as the data itself — back it up.** It lives at
+`~/.config/telegram-planner/encryption_key_prod` and as the `ENCRYPTION_KEY` secret on
+the Worker. There is no third copy and no recovery: **if the key is lost, all task and
+note content is lost permanently** — the app keeps running, but shows
+"Could not decrypt this content" wherever a title used to be. Copy that key file
+somewhere durable (a password manager, an encrypted note) the same day you read this.
+
+**Rotating the key** (only if it may have leaked): this requires decrypting everything
+with the old key and re-encrypting with a new one — a real migration, not a config
+change. Ask for help before attempting it; done carelessly it can destroy data exactly
+like losing the key would.
 
 ### If the bot token ever leaks
 
@@ -90,7 +120,7 @@ databases — dev never touches your real data:
 ```
 npm install                # once
 npm run dev                # local API+bot on http://localhost:8787
-npm test                   # 55 tests: auth, tenancy, bot, dates, reminders
+npm test                   # 100+ tests: auth, tenancy, bot, dates, reminders, encryption
 npm run deploy             # deploy PRODUCTION
 npx wrangler deploy --env dev    # deploy the dev worker
 ```
@@ -99,7 +129,11 @@ To try the Mini App in a plain browser (no phone needed): start `npm run dev` an
 `npm run dev --workspace web`, then open http://localhost:5173/dev.html.
 
 Database changes: edit `src/db/schema.ts` → `npx drizzle-kit generate` →
-`npx wrangler d1 migrations apply planner-db --remote`. Never edit an applied migration.
+`npx wrangler d1 migrations apply planner-db-eu --remote`. Never edit an applied migration.
+
+Adding a new field to the encrypted set (see `src/lib/crypto.ts` and `src/db/scoped.ts`):
+encrypt on every write path, decrypt on every read path for that field, then run
+`scripts/encrypt-backfill.ts` once to encrypt whatever already exists in the database.
 
 ---
 

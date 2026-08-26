@@ -3,6 +3,7 @@ import { createDb } from './db/client';
 import { processedUpdates } from './db/schema';
 import { makeBot } from './bot/index';
 import { runReminders } from './cron/reminders';
+import { importEncryptionKey } from './lib/crypto';
 import { authMiddleware, type AuthVars } from './auth/middleware';
 import { meRoutes } from './api/me';
 import { homeRoutes } from './api/home';
@@ -16,6 +17,8 @@ export type Env = {
   BOT_TOKEN?: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
   APP_URL?: string;
+  /** Base64 AES-256 key. Encrypts task/inbox/project text at rest — see src/lib/crypto.ts. */
+  ENCRYPTION_KEY?: string;
 };
 
 const VERSION = '1.0.0';
@@ -38,8 +41,8 @@ app.post('/telegram/webhook', async (c) => {
   if (!c.env.TELEGRAM_WEBHOOK_SECRET || secret !== c.env.TELEGRAM_WEBHOOK_SECRET) {
     return c.json({ error: { code: 'forbidden', message: 'Bad secret token' } }, 401);
   }
-  if (!c.env.BOT_TOKEN) {
-    console.error(JSON.stringify({ level: 'error', message: 'BOT_TOKEN not configured' }));
+  if (!c.env.BOT_TOKEN || !c.env.ENCRYPTION_KEY) {
+    console.error(JSON.stringify({ level: 'error', message: 'BOT_TOKEN or ENCRYPTION_KEY not configured' }));
     return c.json({ ok: true });
   }
 
@@ -64,7 +67,8 @@ app.post('/telegram/webhook', async (c) => {
 
   try {
     const appUrl = new URL(c.req.url).origin;
-    const bot = await makeBot(c.env.BOT_TOKEN, { db, appUrl });
+    const encryptionKey = await importEncryptionKey(c.env.ENCRYPTION_KEY);
+    const bot = await makeBot(c.env.BOT_TOKEN, { db, appUrl, encryptionKey });
     await bot.handleUpdate(update as Parameters<typeof bot.handleUpdate>[0]);
   } catch (err) {
     // Never propagate into a Telegram retry loop

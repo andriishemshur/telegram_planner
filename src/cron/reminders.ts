@@ -2,6 +2,7 @@ import { eq, lt } from 'drizzle-orm';
 import { createDb } from '../db/client';
 import { processedUpdates, users } from '../db/schema';
 import { scopedDb, type TaskRow } from '../db/scoped';
+import { importEncryptionKey } from '../lib/crypto';
 import { todayInTz } from '../lib/dates';
 import type { Env } from '../index';
 
@@ -35,7 +36,8 @@ export async function runReminders(env: Env, now: Date = new Date()): Promise<vo
     .delete(processedUpdates)
     .where(lt(processedUpdates.createdAt, now.getTime() - 24 * 60 * 60 * 1000));
 
-  if (!env.BOT_TOKEN) return;
+  if (!env.BOT_TOKEN || !env.ENCRYPTION_KEY) return;
+  const encryptionKey = await importEncryptionKey(env.ENCRYPTION_KEY);
 
   const candidates = await db.select().from(users).where(eq(users.remindersEnabled, true));
 
@@ -45,7 +47,7 @@ export async function runReminders(env: Env, now: Date = new Date()): Promise<vo
       if (hourInTz(user.timezone, now) !== user.reminderHour) continue;
       if (user.lastDigestDate === today) continue;
 
-      const data = scopedDb(db, user.id);
+      const data = scopedDb(db, user.id, encryptionKey);
       const [overdue, dueToday] = await Promise.all([
         data.tasks.list({ due: 'overdue', limit: 15, today }),
         data.tasks.list({ due: 'today', limit: 15, today }),

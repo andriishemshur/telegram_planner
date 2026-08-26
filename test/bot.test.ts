@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test';
 import worker from '../src/index';
 import { splitMessage } from '../src/bot/messages';
+import { decryptField, importEncryptionKey } from '../src/lib/crypto';
 
 // ---- Telegram API stub -----------------------------------------------------
 // The worker and tests share one isolate, so patching globalThis.fetch
@@ -88,7 +89,24 @@ async function postWebhook(update: unknown, secret: string | null = env.TELEGRAM
   return res;
 }
 
+/** Rows as the app would return them — decrypted, matching what the bot/API actually see. */
 async function inboxRows(userId: number): Promise<Array<Record<string, unknown>>> {
+  const { results } = await env.DB.prepare(
+    `select i.* from inbox_items i join users u on u.id = i.user_id
+     where u.telegram_id = ?1 and i.deleted_at is null order by i.id`,
+  ).bind(String(userId)).all();
+  const key = await importEncryptionKey(env.ENCRYPTION_KEY);
+  return Promise.all(
+    results.map(async (r) => ({
+      ...r,
+      title: await decryptField(key, r.title as string),
+      body: await decryptField(key, r.body as string | null),
+    })),
+  );
+}
+
+/** Raw storage, undecrypted — for proving content is actually encrypted at rest. */
+async function rawInboxRows(userId: number): Promise<Array<Record<string, unknown>>> {
   const { results } = await env.DB.prepare(
     `select i.* from inbox_items i join users u on u.id = i.user_id
      where u.telegram_id = ?1 and i.deleted_at is null order by i.id`,
@@ -155,6 +173,18 @@ describe('plain text capture', () => {
     await postWebhook(textUpdate('/frobnicate', { userId: 507 }));
     expect(await inboxRows(507)).toHaveLength(0);
     expect(calls('sendMessage')[0]!.payload.text).toContain('/help');
+  });
+
+  it('stores content encrypted at rest, not as plaintext', async () => {
+    await postWebhook(textUpdate('a genuinely private thought', { userId: 520 }));
+    const raw = await rawInboxRows(520);
+    expect(raw).toHaveLength(1);
+    // The row on disk must never equal what was typed...
+    expect(raw[0]!.title).not.toBe('a genuinely private thought');
+    expect(String(raw[0]!.title)).toMatch(/^v1:/);
+    // ...while the app's own read path still recovers it correctly.
+    const decrypted = await inboxRows(520);
+    expect(decrypted[0]!.title).toBe('a genuinely private thought');
   });
 });
 

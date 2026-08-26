@@ -16,6 +16,8 @@ export default defineConfig(async () => {
             TEST_MIGRATIONS: migrations,
             BOT_TOKEN: 'test-bot-token',
             TELEGRAM_WEBHOOK_SECRET: 'test-webhook-secret',
+            // Fixed 32-byte key, base64 — deterministic test encryption, not a real secret.
+            ENCRYPTION_KEY: 'MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=',
           },
         },
       }),

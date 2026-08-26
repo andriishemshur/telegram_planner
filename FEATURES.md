@@ -22,7 +22,11 @@ related tasks). The app opens on a **Home** screen that answers "what should I d
 now" without you having to filter anything yourself.
 
 Everything is private to you — every record is tied to your Telegram account, and a
-second person using the same bot gets a completely separate, empty planner.
+second person using the same bot gets a completely separate, empty planner. Task and
+note content is also encrypted at rest, so a leaked backup or raw database access
+shows unreadable ciphertext, not your tasks. (This protects against outside leaks, not
+against the app's own operator — see README's "Data protection" section for the
+honest, full explanation.)
 
 ---
 

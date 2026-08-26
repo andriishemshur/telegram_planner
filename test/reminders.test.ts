@@ -4,6 +4,7 @@ import { runReminders } from '../src/cron/reminders';
 import { createDb } from '../src/db/client';
 import { upsertTelegramUser } from '../src/db/users';
 import { scopedDb } from '../src/db/scoped';
+import { importEncryptionKey } from '../src/lib/crypto';
 import { processedUpdates, users } from '../src/db/schema';
 import { eq } from 'drizzle-orm';
 
@@ -37,8 +38,9 @@ beforeEach(() => {
 
 async function makeUser(telegramId: number) {
   const db = createDb(env.DB);
+  const key = await importEncryptionKey(env.ENCRYPTION_KEY);
   const user = await upsertTelegramUser(db, { id: telegramId, first_name: 'Digest' });
-  return { db, user, data: scopedDb(db, user.id) };
+  return { db, user, data: scopedDb(db, user.id, key) };
 }
 
 describe('daily digest', () => {

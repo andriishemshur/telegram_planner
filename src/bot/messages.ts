@@ -28,7 +28,7 @@ async function captureText(ctx: Context, deps: BotDeps, text: string): Promise<v
   if (!title) return; // whitespace-only: no DB write, no reply
 
   const user = await upsertTelegramUser(deps.db, ctx.from);
-  const data = scopedDb(deps.db, user.id);
+  const data = scopedDb(deps.db, user.id, deps.encryptionKey);
   const item = await data.inbox.create({ title, body, source: 'bot' });
 
   const sent = await ctx.reply('✅ Saved to Inbox', {

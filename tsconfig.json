@@ -12,5 +12,6 @@
     "isolatedModules": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["src", "shared", "scripts", "test"]
+  "include": ["src", "shared", "scripts", "test"],
+  "exclude": ["scripts/encrypt-backfill.ts"]
 }
