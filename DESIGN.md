@@ -122,6 +122,12 @@ de-duplicated and "today" resolved server-side in the user's timezone).
 - **Inbox nudge:** a full-width `surface` button ("3 new in your inbox ›") below the
   sections, shown only when the count is non-zero.
 - **Empty state** replaces all sections with a 🌤 and one line of copy.
+- **`+ Today` quick-add:** an accent button in the header, always present (independent
+  of whether any section has content, so it works from the empty state too). Opens the
+  shared `Sheet`/`Field` pattern with a single title input — deliberately not the full
+  `TaskSheet` — and submits with `dueDate` set to the server-resolved `today` from the
+  `/api/home` response, never recomputed client-side. Uses the plain (non-optimistic)
+  `useCreateTask`, matching how every other tab's "+" button already creates records.
 
 ### 5.1 Inbox — [web/src/features/inbox/InboxTab.tsx](web/src/features/inbox/InboxTab.tsx)
 

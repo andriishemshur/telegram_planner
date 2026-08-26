@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { ApiTask } from '@shared/types';
-import { useHome } from '../../api/hooks';
+import { useCreateTask, useHome, usePatchTask } from '../../api/hooks';
 import {
   ErrorState,
   ListSkeleton,
@@ -9,9 +9,9 @@ import {
   isStale,
   listState,
 } from '../../components/States';
+import { Field, Sheet, inputClass } from '../../components/Sheet';
 import { TaskRow } from '../tasks/TaskRow';
 import { TaskSheet, type TaskFormValue } from '../tasks/TaskSheet';
-import { usePatchTask } from '../../api/hooks';
 
 function greeting(hour: number): string {
   if (hour < 5) return 'Still up';
@@ -50,13 +50,19 @@ export function HomeTab() {
   const navigate = useNavigate();
   const patchTask = usePatchTask();
   const [editing, setEditing] = useState<ApiTask | null>(null);
+  const [quickAdd, setQuickAdd] = useState(false);
+  const [quickTitle, setQuickTitle] = useState('');
+  const createTask = useCreateTask(() => {
+    setQuickAdd(false);
+    setQuickTitle('');
+  });
 
   if (listState(home) === 'loading') return <ListSkeleton rows={4} />;
   if (listState(home) === 'error') {
     return <ErrorState onRetry={() => void home.refetch()} />;
   }
 
-  const { overdue, dueToday, quickWins, counts } = home.data!;
+  const { overdue, dueToday, quickWins, counts, today } = home.data!;
   const nothingToShow =
     overdue.length === 0 && dueToday.length === 0 && quickWins.length === 0;
 
@@ -79,22 +85,31 @@ export function HomeTab() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="px-4 pb-1 pt-4">
-        <h1 className="text-lg font-semibold">
-          {greeting(new Date().getHours())}
-          {counts.tasksOverdue > 0 || dueToday.length > 0 ? '' : ' 👋'}
-        </h1>
-        <p className="text-[13px] text-hint">
-          {nothingToShow
-            ? 'Nothing needs you right now.'
-            : [
-                overdue.length > 0 ? `${overdue.length} overdue` : null,
-                dueToday.length > 0 ? `${dueToday.length} due today` : null,
-                quickWins.length > 0 ? `${quickWins.length} quick` : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-        </p>
+      <header className="flex items-start justify-between gap-2 px-4 pb-1 pt-4">
+        <div className="min-w-0">
+          <h1 className="text-lg font-semibold">
+            {greeting(new Date().getHours())}
+            {counts.tasksOverdue > 0 || dueToday.length > 0 ? '' : ' 👋'}
+          </h1>
+          <p className="text-[13px] text-hint">
+            {nothingToShow
+              ? 'Nothing needs you right now.'
+              : [
+                  overdue.length > 0 ? `${overdue.length} overdue` : null,
+                  dueToday.length > 0 ? `${dueToday.length} due today` : null,
+                  quickWins.length > 0 ? `${quickWins.length} quick` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setQuickAdd(true)}
+          className="shrink-0 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-fg"
+        >
+          + Today
+        </button>
       </header>
 
       {isStale(home) && <StaleBanner />}
@@ -138,6 +153,29 @@ export function HomeTab() {
           </button>
         )}
       </div>
+
+      {quickAdd && (
+        <Sheet
+          title="Add for today"
+          onClose={() => setQuickAdd(false)}
+          action={{
+            text: 'Add',
+            enabled: quickTitle.trim().length > 0,
+            busy: createTask.isPending,
+            onClick: () => createTask.mutate({ title: quickTitle.trim(), dueDate: today }),
+          }}
+        >
+          <Field label="What do you need to do today?">
+            <input
+              className={inputClass}
+              value={quickTitle}
+              onChange={(e) => setQuickTitle(e.target.value)}
+              maxLength={500}
+              autoFocus
+            />
+          </Field>
+        </Sheet>
+      )}
 
       {editing && (
         <TaskSheet

@@ -100,6 +100,11 @@ actually wants your attention right now, in priority order:
   spare moment but not a spare hour. Up to 5 suggestions.
 - **📥 A one-line inbox nudge** — "3 new in your inbox", tap to jump straight there.
 
+**+ Today**, top right of the screen, always available: a one-field quick-add for
+anything you need to do today. Type a title, tap Add — no priority, notes, or project
+to fill in first (you can add those later by opening the task). It lands straight in
+the Due today section.
+
 Details worth knowing:
 
 - **A task never appears twice.** Something both overdue *and* quick shows up only under
@@ -228,6 +233,7 @@ the underlying data model was built so they can be added later without a rewrite
 | See overdue / due-today work | Home tab, top two sections |
 | Find a 10–15 minute task | Home tab → Quick wins |
 | Flag a task as a quick win | Any task → ⚡ Quick win toggle |
+| Add a task for today in one step | Home tab → + Today |
 | Capture a thought instantly | Bot: any text message |
 | Capture a thought from the app | Inbox tab → + Add |
 | Tag an inbox item's type | Bot inline buttons, or Inbox tab chip |

@@ -279,8 +279,47 @@ one-off message). **Recommend promoting this above the rest of Tier 1.**
 - **Habits tracking** — `habits` + `habit_entries` tables were designed for.
 - **Calendar view** — month grid of due dates.
 - **Global search** across inbox, tasks, and projects at once.
+- ~~Quick-add for today~~ — shipped 2026-08-26 as Home's "+ Today" button.
 - ~~Smart digest~~ — superseded by §3.0's Home dashboard, which does this better as a
   persistent screen instead of a one-off message.
+
+---
+
+## 3.5 Open discussion (2026-08-26) — not yet built
+
+Raised by the client for a future update; recorded here so the direction isn't lost
+between sessions. None of this is built yet — decisions below are recommendations
+awaiting a go-ahead, not commitments.
+
+**Minimalistic black & white design.** Fits the app's existing "quiet chrome" principle
+(§1 of [DESIGN.md](DESIGN.md)) — this is a tightening, not a rebuild. Recommendation:
+grayscale everywhere *except one* deliberate signal color (red for overdue) rather than
+pure B/W, since priority dots and overdue chips currently rely on color for scanability.
+Pairs naturally with §2.1 (real icon set replacing emoji).
+
+**Customization.** Broad as stated; recommend scoping the first pass to **which Home
+sections show and in what order** rather than a general theming engine — highest value
+per effort since Home is already section-based, and Telegram already themes the chrome.
+
+**Competitive analysis.** Requested: what established planner apps have and why people
+stay on them. Summary (Todoist: natural-language quick-add + streaks; Things 3: design
+quality; TickTick: Pomodoro + habits + calendar bundled in one app; Sunsama: a daily
+planning ritual; Habitica: full RPG gamification; Amazing Marvin: extreme
+customization/plugins; Apple/Google/MS: zero-friction OS defaults). Pattern across the
+ones with real loyalty: one clear "what do I do now" view (this app already has it —
+Home), frictionless capture (already has it — the bot), and one distinctive hook. This
+app's edge — living inside Telegram rather than being a separate app — is already
+unusual among competitors and worth leaning into rather than diluting by chasing parity
+on every feature above.
+
+**Gamification.** Given the competitive scan, a light touch is the recommended starting
+point: a daily/weekly completion streak and a simple "N tasks done this week" stat on
+Home. Full RPG mechanics (Habitica-style) are polarizing for a tool that also holds
+serious work — start light, expand only if it resonates.
+
+**Next step:** client to test Sprint 2 (Home dashboard) and the two fixes above with
+real usage, and gather reactions from other testers, before prioritizing which of the
+four threads above to act on.
 
 ---
 
