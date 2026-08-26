@@ -7,8 +7,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "planner-db",
-      "database_id": "bae9fcd7-f988-4736-9d07-66780413ff52",
+      "database_name": "planner-db-eu",
+      "database_id": "f349861b-11f8-47b0-b4ec-df2e694c1b2a",
       "migrations_dir": "migrations"
     }
   ],
