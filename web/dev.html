@@ -9,11 +9,30 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Planner (dev)</title>
     <script>
+      // Instrumented MainButton stub: exposes call counts on
+      // window.__mainButtonCalls so useMainButton()'s show/hide churn can be
+      // asserted from the console instead of eyeballed on a real device.
+      window.__mainButtonCalls = { show: 0, hide: 0, setText: 0, enable: 0, disable: 0, onClick: 0, offClick: 0 };
+      const __mb = window.__mainButtonCalls;
+      const MainButton = {
+        text: '', isVisible: false, isActive: true, isProgressVisible: false, _handler: null,
+        setText(t) { __mb.setText++; this.text = t; },
+        show() { __mb.show++; this.isVisible = true; },
+        hide() { __mb.hide++; this.isVisible = false; },
+        enable() { __mb.enable++; this.isActive = true; },
+        disable() { __mb.disable++; this.isActive = false; },
+        showProgress() { this.isProgressVisible = true; },
+        hideProgress() { this.isProgressVisible = false; },
+        onClick(fn) { __mb.onClick++; this._handler = fn; },
+        offClick(fn) { __mb.offClick++; if (this._handler === fn) this._handler = null; },
+        _trigger() { this._handler?.(); },
+      };
       window.Telegram = {
         WebApp: {
           initData:
             'user=%7B%22id%22%3A777001%2C%22first_name%22%3A%22Andrii%22%2C%22username%22%3A%22devpreview%22%7D&auth_date=1787697098&query_id=AAdev&hash=e28440be7ff2a2932c4cde603e8381f8823db2136788b5222665359cea3a3a42',
           themeParams: {},
+          MainButton,
           ready() {},
           expand() {},
           disableVerticalSwipes() {},

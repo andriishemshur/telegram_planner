@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 export const tg = window.Telegram?.WebApp;
 
@@ -66,22 +66,40 @@ export function useMainButton(opts: {
   visible?: boolean;
 }): void {
   const { text, onClick, enabled = true, progress = false, visible = true } = opts;
+
+  // Callers pass a fresh closure every render (it has to close over current
+  // form state), so its identity can't drive the show/hide effect below — that
+  // used to tear the button down and rebuild it on every keystroke, which reads
+  // as the button flickering away while typing. A ref keeps the *handler*
+  // current without making the button's visible state depend on it.
+  const onClickRef = useRef(onClick);
+  useEffect(() => {
+    onClickRef.current = onClick;
+  }, [onClick]);
+
   useEffect(() => {
     const btn = tg?.MainButton;
     if (!btn || !visible) return;
+    const handler = () => onClickRef.current();
     btn.setText(text);
     btn.show();
     if (enabled && !progress) btn.enable();
     else btn.disable();
     if (progress) btn.showProgress(false);
     else btn.hideProgress();
-    btn.onClick(onClick);
+    btn.onClick(handler);
     return () => {
-      btn.offClick(onClick);
-      btn.hideProgress();
-      btn.hide();
+      btn.offClick(handler);
     };
-  }, [text, onClick, enabled, progress, visible]);
+  }, [text, enabled, progress, visible]);
+
+  // Hide only on genuine unmount (sheet closing), not on every re-render.
+  useEffect(
+    () => () => {
+      tg?.MainButton?.hide();
+    },
+    [],
+  );
 }
 
 export const hasMainButton = Boolean(tg?.MainButton);
