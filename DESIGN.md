@@ -38,17 +38,28 @@ dark themes free.
 | `ink-2` | 72% fg → bg | Secondary text, icon fills, links |
 | `hint` | 45% fg → bg | Tertiary text, placeholders, inactive tabs |
 | `ink-4` | 26% fg → bg | Medium priority dot, decorative marks |
-| `line` | 12% fg → bg | Borders, dividers, rules |
-| `surface` | 6% fg → bg | Inputs, chips, skeletons, secondary buttons |
-| `card` | = `bg` | Cards and sheets |
+| `line` | 12% fg → bg (`26%` white overlay under a dark theme) | Borders, dividers, rules — now on every card, row, sheet and the segmented track |
+| `surface` | 6% fg → bg (`13%` white overlay under a dark theme) | Inputs, chips, skeletons, secondary buttons, progress track |
+| `card` | = `bg` | Cards and sheets — kept equal to `bg`; structure comes from the `line` hairline, not a fill, so an open sheet never shows the list through a translucent panel |
 | `accent` / `accent-fg` | = `fg` / `bg` | Primary buttons — ink on paper, inverted |
 | `urgent` | = `fg` | Reserved single "shout" token (see below) |
 
 The ramp is mixed with `color-mix(in oklab, …)` from the user's *own* Telegram
 background and text colours rather than being fixed hex values. That's what makes it
 invert correctly in dark themes while still feeling native — the app borrows Telegram's
-paper and ink, then builds its own greys between them. A `@supports` block supplies
-flat fallbacks for any WebView without `color-mix`.
+paper and ink, then builds its own greys between them. A `@supports not` block supplies
+flat `--tg-theme-*` fallbacks for any WebView without `color-mix` — it must be a plain
+`:root` rule, because Tailwind hoists a nested `@theme` out of its `@supports` wrapper
+and the "fallback" then overrides the real ramp on every device (this was a latent bug
+until the 2026-08-27 dark-theme pass).
+
+**Dark themes get a wider ramp.** `initTelegram()` writes `data-theme` from
+`tg.colorScheme`; under `:root[data-theme='dark']`, `line`/`surface` become fixed white
+overlays (`rgb(255 255 255 / …)`, not `color-mix` — robust on any WebView) at roughly
+double the light-theme weight. Telegram's dark themes are frequently near-pure-black and
+several send `secondary_bg_color == bg_color`, so the old ramp made rules and the
+progress-bar track vanish. Structure is carried by the `line` hairline on every card /
+row / sheet / segmented track, not by lifting `card`. Light themes are unchanged.
 
 **Reintroducing colour**, if overdue ever needs to genuinely shout: change
 `--color-urgent` in [web/src/styles.css](web/src/styles.css) to a red and apply it in
@@ -283,9 +294,10 @@ Honest list, roughly ordered by user-visible impact:
 3. **Delete placement in the task edit flow** — the floating pill above the tab bar
    (TasksTab edit) works but is visually detached; the project edit sheet's in-sheet
    delete button is the better pattern. Unify on the latter.
-4. **Segmented active state in dark theme** has low contrast (`card` on `surface` can
-   be near-identical in some Telegram themes; only the shadow separates them). Consider
-   an accent underline or tinted active chip.
+4. ~~**Segmented active state in dark theme** has low contrast~~ — *fixed 2026-08-27.*
+   The active option now inverts to ink-on-paper (`bg-accent`), matching the Quick-win
+   toggle and MainButton, and the track carries a hairline border. Unambiguous in every
+   theme.
 5. **Native `<input type="date">`** styling varies by platform and looks foreign in
    dark mode. A custom date sheet (Today / Tomorrow / This weekend / Next week /
    calendar) would also speed up the common cases.

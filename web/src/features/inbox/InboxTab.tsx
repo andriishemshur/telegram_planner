@@ -98,7 +98,7 @@ export function InboxTab() {
         ) : (
           <div className="flex flex-col gap-2">
             {inbox.data!.items.map((item) => (
-              <article key={item.id} className="rounded-xl bg-card p-3 shadow-sm ring-1 ring-surface">
+              <article key={item.id} className="rounded-xl bg-card p-3 shadow-sm ring-1 ring-line">
                 <div className="mb-1 flex items-start justify-between gap-2">
                   <h3 className="min-w-0 flex-1 text-[15px] font-medium">{item.title}</h3>
                   <span className="shrink-0 text-[11px] text-hint">{relativeTime(item.createdAt)}</span>

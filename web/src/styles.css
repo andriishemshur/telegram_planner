@@ -37,16 +37,46 @@
   --color-danger: var(--color-ink-2);
 }
 
-/* color-mix is widely supported in modern WebViews; these keep the app usable
-   anywhere it is not, instead of collapsing every token to transparent. */
+/* Fallback for WebViews without `color-mix`. Must be a plain `:root`, not a
+   nested `@theme` — Tailwind hoists nested `@theme` out of its `@supports`
+   wrapper, which made this unconditional and silently overrode the real ramp
+   on every device (a latent bug until 2026-08-27). Structural greys use
+   translucent overlays so they contrast against the page whatever exact
+   colour Telegram sends — the previous `--tg-theme-secondary-bg-color` was
+   often *equal* to the background in dark themes, making rules and the
+   progress-bar track vanish. */
 @supports not (color: color-mix(in oklab, black 50%, white)) {
-  @theme {
+  :root {
     --color-ink-2: var(--tg-theme-text-color, #333333);
     --color-hint: var(--tg-theme-hint-color, #8a8a8e);
     --color-ink-4: var(--tg-theme-hint-color, #b0b0b4);
-    --color-line: var(--tg-theme-secondary-bg-color, #e6e6ea);
-    --color-surface: var(--tg-theme-secondary-bg-color, #f2f2f7);
+    --color-line: rgb(0 0 0 / 0.14);
+    --color-surface: rgb(0 0 0 / 0.055);
   }
+}
+
+/* ---------------------------------------------------------------------------
+   Dark themes need more separation than a mix from near-black provides.
+
+   Telegram's dark themes are frequently near-pure-black, and several send a
+   `secondary_bg_color` identical to `bg_color`. The base ramp then derives
+   `line`/`surface` at 12%/6% of black — invisible — and `card = bg` leaves
+   every card and sheet an unbounded black field.
+
+   Rather than lift `card` (a translucent card would show the list through an
+   open sheet), structure is carried entirely by a `--color-line` border on
+   every card, row, sheet and the segmented track — see the components. Here we
+   just widen the greys. Overlays (`rgb(255 255 255 / …)`) rather than
+   `color-mix`, so this holds up on any WebView regardless of `color-mix` /
+   `oklab` support. `data-theme` is written from `tg.colorScheme` in
+   lib/telegram.ts; light themes are unchanged.
+
+   `line` is deliberately assertive (≈#6d6d6d on black) — on a phone a true
+   hairline reads as nothing. Dial the alpha here if it's ever too much. */
+:root[data-theme='dark'] {
+  --color-line: rgb(255 255 255 / 0.42);
+  --color-surface: rgb(255 255 255 / 0.15);
+  --color-ink-4: rgb(255 255 255 / 0.42);
 }
 
 html,

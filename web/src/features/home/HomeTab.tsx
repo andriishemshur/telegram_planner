@@ -94,7 +94,7 @@ function ProjectsSection({
               key={p.id}
               type="button"
               onClick={() => onOpen(p.id)}
-              className="rounded-xl bg-card p-3 text-left shadow-sm ring-1 ring-surface"
+              className="rounded-xl bg-card p-3 text-left shadow-sm ring-1 ring-line"
             >
               <h3 className="mb-2 truncate text-[15px] font-medium">{p.title}</h3>
               <div className="flex items-center gap-2">

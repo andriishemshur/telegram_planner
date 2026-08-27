@@ -64,7 +64,7 @@ export function ProjectsTab() {
                   key={p.id}
                   type="button"
                   onClick={() => navigate(`/projects/${p.id}`)}
-                  className="rounded-xl bg-card p-3 text-left shadow-sm ring-1 ring-surface"
+                  className="rounded-xl bg-card p-3 text-left shadow-sm ring-1 ring-line"
                 >
                   <div className="mb-1 flex items-center justify-between gap-2">
                     <h3 className="min-w-0 flex-1 truncate text-[15px] font-medium">{p.title}</h3>

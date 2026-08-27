@@ -23,6 +23,10 @@ export function initTelegram(): void {
 
 function applyTheme(): void {
   if (!tg) return;
+  // Drives the dark-theme ramp override in styles.css. Telegram's dark themes
+  // are often near-pure-black, where a palette mixed from that background has
+  // too little separation between page, card and hairline.
+  document.documentElement.dataset.theme = tg.colorScheme === 'dark' ? 'dark' : 'light';
   const bg = tg.themeParams.bg_color;
   if (bg) {
     tg.setHeaderColor(bg);
