@@ -4,12 +4,14 @@ import type { BotDeps } from './index';
 import { upsertTelegramUser } from '../db/users';
 import { scopedDb } from '../db/scoped';
 import { inboxItems } from '../db/schema';
+import { resolveLocale } from '../../shared/i18n';
+import { bt, type BotStrings } from '../i18n/bot';
 import { inboxItemKeyboard } from './keyboards';
 
 const TITLE_MAX = 500;
 const BODY_MAX = 10_000;
 
-export function splitMessage(text: string): { title: string; body: string | null } {
+export function splitMessage(text: string, truncatedSuffix = '…(truncated)'): { title: string; body: string | null } {
   const trimmed = text.trim();
   const newline = trimmed.indexOf('\n');
   const firstLine = (newline === -1 ? trimmed : trimmed.slice(0, newline)).trim();
@@ -18,21 +20,26 @@ export function splitMessage(text: string): { title: string; body: string | null
   const title = firstLine.slice(0, TITLE_MAX);
   const overflow = firstLine.slice(TITLE_MAX);
   let body = [overflow, remainder].filter(Boolean).join('\n');
-  if (body.length > BODY_MAX) body = `${body.slice(0, BODY_MAX)}…(truncated)`;
+  if (body.length > BODY_MAX) body = `${body.slice(0, BODY_MAX)}${truncatedSuffix}`;
   return { title, body: body || null };
 }
 
-async function captureText(ctx: Context, deps: BotDeps, text: string): Promise<void> {
-  if (!ctx.from || !ctx.chat) return;
-  const { title, body } = splitMessage(text);
+async function captureText(
+  ctx: Context,
+  deps: BotDeps,
+  t: BotStrings,
+  userId: string,
+  text: string,
+): Promise<void> {
+  if (!ctx.chat) return;
+  const { title, body } = splitMessage(text, t.truncated);
   if (!title) return; // whitespace-only: no DB write, no reply
 
-  const user = await upsertTelegramUser(deps.db, ctx.from);
-  const data = scopedDb(deps.db, user.id, deps.encryptionKey);
+  const data = scopedDb(deps.db, userId, deps.encryptionKey);
   const item = await data.inbox.create({ title, body, source: 'bot' });
 
-  const sent = await ctx.reply('✅ Saved to Inbox', {
-    reply_markup: inboxItemKeyboard(item.id, 'note', deps.appUrl),
+  const sent = await ctx.reply(t.savedToInbox, {
+    reply_markup: inboxItemKeyboard(t, item.id, 'note', deps.appUrl),
   });
   // Remember the confirmation message so its keyboard can be edited later
   await deps.db
@@ -44,23 +51,30 @@ async function captureText(ctx: Context, deps: BotDeps, text: string): Promise<v
 export function registerMessages(bot: Bot, deps: BotDeps): void {
   // Plain text (forwarded text arrives here too and is treated identically)
   bot.on('message:text', async (ctx) => {
+    if (!ctx.from) return;
+    const user = await upsertTelegramUser(deps.db, ctx.from);
+    const t = bt(resolveLocale(user.locale, user.languageCode));
     const text = ctx.message.text;
     if (text.startsWith('/')) {
-      await ctx.reply('Unknown command — try /help. Any other text lands in your Inbox.');
+      await ctx.reply(t.unknownCommand);
       return;
     }
-    await captureText(ctx, deps, text);
+    await captureText(ctx, deps, t, user.id, text);
   });
 
   // Media with a caption: save the caption, note the attachment wasn't kept
   bot.on('message:caption', async (ctx) => {
-    await captureText(ctx, deps, ctx.message.caption);
-    await ctx.reply("ℹ️ I saved the caption — the attachment itself isn't stored (text only for now).");
+    if (!ctx.from) return;
+    const user = await upsertTelegramUser(deps.db, ctx.from);
+    const t = bt(resolveLocale(user.locale, user.languageCode));
+    await captureText(ctx, deps, t, user.id, ctx.message.caption);
+    await ctx.reply(t.captionSaved);
   });
 
   // Everything else (media without caption, stickers, polls, locations, contacts):
   // polite decline, never silence
   bot.on('message', async (ctx) => {
-    await ctx.reply('I can only handle text right now — send me a message and it lands in your Inbox.');
+    const t = bt(resolveLocale(null, ctx.from?.language_code));
+    await ctx.reply(t.onlyText);
   });
 }

@@ -395,6 +395,21 @@ recorded here for completeness, not filed under a wave that didn't predict it.
   rebuilt it on every character. Fixed with a ref; quantified before/after with an
   instrumented stub (14 keystrokes: 14 show+hide calls -> 1 show, 0 hide).
 
+- **Dark-theme legibility pass (2026-08-27).** Client feedback ("too black on iPhone").
+  Fixed a latent bug (a nested `@theme` in an `@supports not` block that Tailwind hoists,
+  so the flat fallback palette had been overriding the real ramp on every device -- also
+  why the project progress-bar track was invisible on iOS dark). Dark greys are now fixed
+  white-alpha overlays, borders on every card/row/sheet/segmented track, segmented active
+  state inverts. Shipped to prod after an on-device check.
+
+- **Languages: Russian & Ukrainian (in progress, 2026-08-28).** Client request. Auto from
+  the Telegram `language_code` with a manual override in Settings (new `users.locale`
+  column, NULL = auto). `Intl.PluralRules` for the ru/uk 3-form plural. **Part 1 shipped:**
+  the whole bot (`src/i18n/bot.ts`), per-language `/setMyCommands`, and -- covering the
+  "quick description for new users" idea -- per-language `setMyDescription` /
+  `setMyShortDescription` plus a fuller first-run `/start`. **Part 2 (the Mini App UI) not
+  done yet.**
+
 ---
 
 ## 4. Wave 4 — Reliability & operations

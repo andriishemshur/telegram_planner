@@ -12,6 +12,9 @@ export default defineConfig(async () => {
       cloudflareTest({
         wrangler: { configPath: './wrangler.jsonc' },
         miniflare: {
+          // wrangler.jsonc's r2_buckets binding is commented out until R2 is
+          // enabled on the account; the backup tests still need a local one.
+          r2Buckets: ['BACKUPS'],
           bindings: {
             TEST_MIGRATIONS: migrations,
             BOT_TOKEN: 'test-bot-token',

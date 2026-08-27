@@ -3,56 +3,84 @@ import type { BotDeps } from './index';
 import { upsertTelegramUser } from '../db/users';
 import { scopedDb } from '../db/scoped';
 import { todayInTz } from '../lib/dates';
+import { resolveLocale, type Locale } from '../../shared/i18n';
+import { bt } from '../i18n/bot';
 import { openPlannerKeyboard } from './keyboards';
+import { formatTaskSections } from './digest';
 
-export const COMMAND_LIST = [
-  { command: 'start', description: 'Start the planner' },
-  { command: 'app', description: 'Open the planner app' },
-  { command: 'inbox', description: 'What is in your inbox' },
-  { command: 'today', description: 'Tasks due or overdue today' },
-  { command: 'settings', description: 'Timezone and reminders' },
-  { command: 'help', description: 'How this bot works' },
-] as const;
+/** Command list for BotFather's `setMyCommands`, per language. */
+const COMMAND_DESCRIPTIONS: Record<Locale, Record<string, string>> = {
+  en: {
+    start: 'Start the planner',
+    app: 'Open the planner app',
+    inbox: 'What is in your inbox',
+    today: 'Tasks due or overdue today',
+    settings: 'Timezone and reminders',
+    help: 'How this bot works',
+  },
+  ru: {
+    start: 'Запустить планер',
+    app: 'Открыть приложение планера',
+    inbox: 'Что во входящих',
+    today: 'Задачи на сегодня и просроченные',
+    settings: 'Часовой пояс и напоминания',
+    help: 'Как работает бот',
+  },
+  uk: {
+    start: 'Запустити планер',
+    app: 'Відкрити застосунок планера',
+    inbox: 'Що у вхідних',
+    today: 'Завдання на сьогодні та прострочені',
+    settings: 'Часовий пояс і нагадування',
+    help: 'Як працює бот',
+  },
+};
+
+const COMMAND_ORDER = ['start', 'app', 'inbox', 'today', 'settings', 'help'] as const;
+
+export function commandList(locale: Locale) {
+  const d = COMMAND_DESCRIPTIONS[locale];
+  return COMMAND_ORDER.map((command) => ({ command, description: d[command]! }));
+}
 
 export function registerCommands(bot: Bot, deps: BotDeps): void {
   bot.command('start', async (ctx) => {
     if (!ctx.from) return;
     const now = Date.now();
     const user = await upsertTelegramUser(deps.db, ctx.from);
+    const t = bt(resolveLocale(user.locale, user.languageCode));
     const isNew = now - user.createdAt < 5_000;
-    const hint = isNew
-      ? '\n\nJust send me any message and it lands in your Inbox — organise it later in the app.'
-      : '';
-    await ctx.reply(`👋 Hi${ctx.from.first_name ? ` ${ctx.from.first_name}` : ''}! This is your planner.${hint}`, {
-      reply_markup: openPlannerKeyboard(deps.appUrl),
+    const name = ctx.from.first_name ?? '';
+    await ctx.reply(isNew ? t.startNew(name) : t.startBack(name), {
+      reply_markup: openPlannerKeyboard(t, deps.appUrl),
     });
   });
 
   bot.command('app', async (ctx) => {
     if (!ctx.from) return;
-    await upsertTelegramUser(deps.db, ctx.from);
-    await ctx.reply('Open your planner:', { reply_markup: openPlannerKeyboard(deps.appUrl) });
+    const user = await upsertTelegramUser(deps.db, ctx.from);
+    const t = bt(resolveLocale(user.locale, user.languageCode));
+    await ctx.reply(t.appOpen, { reply_markup: openPlannerKeyboard(t, deps.appUrl) });
   });
 
   bot.command('inbox', async (ctx) => {
     if (!ctx.from) return;
     const user = await upsertTelegramUser(deps.db, ctx.from);
+    const t = bt(resolveLocale(user.locale, user.languageCode));
     const data = scopedDb(deps.db, user.id, deps.encryptionKey);
     const counts = await data.counts(todayInTz(user.timezone));
     const recent = await data.inbox.list({ status: 'new', limit: 5 });
     const lines =
       recent.length === 0
-        ? 'Nothing in your inbox — send me a message to capture something.'
-        : [
-            `📥 ${counts.inboxNew} new item${counts.inboxNew === 1 ? '' : 's'}:`,
-            ...recent.map((i) => `• ${i.title}`),
-          ].join('\n');
-    await ctx.reply(lines, { reply_markup: openPlannerKeyboard(deps.appUrl) });
+        ? t.inboxEmpty
+        : [t.inboxHeader(counts.inboxNew), ...recent.map((i) => t.taskPlain({ title: i.title, dueDate: null }))].join('\n');
+    await ctx.reply(lines, { reply_markup: openPlannerKeyboard(t, deps.appUrl) });
   });
 
   bot.command('today', async (ctx) => {
     if (!ctx.from) return;
     const user = await upsertTelegramUser(deps.db, ctx.from);
+    const t = bt(resolveLocale(user.locale, user.languageCode));
     const data = scopedDb(deps.db, user.id, deps.encryptionKey);
     const today = todayInTz(user.timezone);
     const [overdue, dueToday] = await Promise.all([
@@ -60,40 +88,23 @@ export function registerCommands(bot: Bot, deps: BotDeps): void {
       data.tasks.list({ due: 'today', limit: 15, today }),
     ]);
 
-    const sections: string[] = [];
-    if (overdue.length > 0) {
-      sections.push(`🔴 Overdue:\n${overdue.slice(0, 15).map((t) => `• ${t.title} (${t.dueDate})`).join('\n')}`);
-    }
-    const remaining = 15 - Math.min(overdue.length, 15);
-    if (dueToday.length > 0 && remaining > 0) {
-      sections.push(`📅 Due today:\n${dueToday.slice(0, remaining).map((t) => `• ${t.title}`).join('\n')}`);
-    }
-    const text = sections.length > 0 ? sections.join('\n\n') : '✨ Nothing due today — enjoy it.';
-    await ctx.reply(text, { reply_markup: openPlannerKeyboard(deps.appUrl) });
+    const body = formatTaskSections(t, overdue, dueToday, 15);
+    await ctx.reply(body ?? t.nothingDueToday, { reply_markup: openPlannerKeyboard(t, deps.appUrl) });
   });
 
   bot.command('settings', async (ctx) => {
     if (!ctx.from) return;
     const user = await upsertTelegramUser(deps.db, ctx.from);
-    const reminders = user.remindersEnabled
-      ? `daily digest at ${String(user.reminderHour).padStart(2, '0')}:00`
-      : 'reminders off';
-    await ctx.reply(
-      `🌍 Timezone: ${user.timezone}\n⏰ Reminders: ${reminders}\n\nChange these in the Mini App settings.`,
-      { reply_markup: openPlannerKeyboard(deps.appUrl) },
-    );
+    const t = bt(resolveLocale(user.locale, user.languageCode));
+    const reminders = user.remindersEnabled ? t.remindersAt(user.reminderHour) : t.remindersOff;
+    await ctx.reply(t.settings({ timezone: user.timezone, reminders }), {
+      reply_markup: openPlannerKeyboard(t, deps.appUrl),
+    });
   });
 
   bot.command('help', async (ctx) => {
-    await ctx.reply(
-      [
-        'Send me any text and it lands in your Inbox.',
-        '',
-        '/app — open the planner',
-        '/inbox — new inbox items',
-        '/today — due and overdue tasks',
-        '/settings — timezone and reminders',
-      ].join('\n'),
-    );
+    const user = ctx.from ? await upsertTelegramUser(deps.db, ctx.from) : null;
+    const t = bt(resolveLocale(user?.locale, user?.languageCode ?? ctx.from?.language_code));
+    await ctx.reply(t.help);
   });
 }

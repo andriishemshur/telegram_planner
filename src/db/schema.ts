@@ -18,6 +18,8 @@ export const users = sqliteTable(
     firstName: text('first_name'),
     lastName: text('last_name'),
     languageCode: text('language_code'),
+    /** Explicit UI-language override; NULL means "auto-detect from language_code". */
+    locale: text('locale'),
     timezone: text('timezone').notNull().default('Europe/Prague'),
     remindersEnabled: integer('reminders_enabled', { mode: 'boolean' })
       .notNull()
@@ -36,6 +38,10 @@ export const users = sqliteTable(
       'users_reminder_hour_check',
       sql`${t.reminderHour} BETWEEN 0 AND 23`,
     ),
+    // `locale` deliberately has no DB check constraint: adding one to an
+    // existing table forces a full rebuild of `users` (the tenancy root that
+    // every other table has an FK into — risky on D1). Validation is Zod on the
+    // API and isLocale() at every read; a bad value just falls back to auto.
   ],
 );
 

@@ -5,6 +5,8 @@ import { makeBot } from './bot/index';
 import { runReminders } from './cron/reminders';
 import { runBackup } from './cron/backup';
 import { importEncryptionKey } from './lib/crypto';
+import { resolveLocale } from '../shared/i18n';
+import { bt } from './i18n/bot';
 import { authMiddleware, type AuthVars } from './auth/middleware';
 import { meRoutes } from './api/me';
 import { homeRoutes } from './api/home';
@@ -91,13 +93,15 @@ app.post('/telegram/webhook', async (c) => {
       }),
     );
     // Generic apology instead of silence, best-effort
-    const chatId = (update as { message?: { chat?: { id?: number } } }).message?.chat?.id;
+    const msg = (update as { message?: { chat?: { id?: number }; from?: { language_code?: string } } }).message;
+    const chatId = msg?.chat?.id;
     if (chatId) {
       try {
+        const t = bt(resolveLocale(null, msg?.from?.language_code));
         await fetch(`https://api.telegram.org/bot${c.env.BOT_TOKEN}/sendMessage`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ chat_id: chatId, text: '😔 Something went wrong — please try that again.' }),
+          body: JSON.stringify({ chat_id: chatId, text: t.somethingWrong }),
         });
       } catch {
         // give up quietly; the 200 below stops redelivery either way
