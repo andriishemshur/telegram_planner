@@ -155,11 +155,32 @@ The native `<input type="date">` looks foreign, especially in dark mode. A custo
 with **Today / Tomorrow / This weekend / Next week / Pick a date** covers ~90% of choices
 in one tap and looks native. High everyday value.
 
-### 2.3 Fix the segmented-control contrast in dark themes
+### 2.3 Fix the segmented-control contrast in dark themes ✅ *shipped 2026-08-27*
 
-The active option is `card` on a `surface` track — in some Telegram dark themes those are
-nearly the same color, leaving only a shadow to distinguish them. Switch to a tinted
-accent background or an underline indicator.
+The active option was `card` on a `surface` track — in some Telegram dark themes those
+are nearly the same color, leaving only a shadow to distinguish them. **Shipped** as
+part of the dark-theme pass below: the active option now inverts to ink-on-paper
+(`bg-accent`), matching the Quick-win toggle and MainButton, and the track has a
+hairline border.
+
+### 2.3b Dark-theme legibility pass ✅ *shipped 2026-08-27*
+
+Client feedback from an iPhone: the dark theme reads as an undifferentiated black field —
+cards, sheets and rows all sit on `bg` with borders too faint to see. Two causes, both
+fixed:
+
+- **A latent bug:** the `@supports not (color-mix)` fallback was written as a nested
+  `@theme`, which Tailwind hoists out of its `@supports` wrapper — so the flat
+  `--tg-theme-*` fallback palette was overriding the real `color-mix` ramp on *every*
+  device, not just old WebViews. Now a plain conditional `:root` rule.
+- **The ramp itself:** `initTelegram()` sets `data-theme` from `tg.colorScheme`; under a
+  dark theme the grey mix percentages roughly double and `card` lifts one step off the
+  page. Structural hairline borders (`--color-line`) added to every card, row, sheet and
+  the segmented track. Light themes are visually unchanged.
+
+Verified in the browser harness (simulated pure-black theme) in both modes; **still
+needs a check on Andrii's actual iPhone via `@lilplanner_dev_bot`** before promoting —
+the textbook case for the §4.3 staging habit.
 
 ### 2.4 Unify the destructive-action pattern
 

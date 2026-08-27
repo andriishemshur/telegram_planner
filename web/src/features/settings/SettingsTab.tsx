@@ -87,14 +87,14 @@ export function SettingsTab() {
             either way.
           </p>
 
-          <div className="overflow-hidden rounded-xl bg-card ring-1 ring-surface">
+          <div className="overflow-hidden rounded-xl bg-card ring-1 ring-line">
             {rows.map(({ id, on }, i) => {
               const label = HOME_SECTION_LABELS[id];
               const pos = layout.indexOf(id);
               return (
                 <div
                   key={id}
-                  className="flex items-center gap-3 border-b border-surface px-3 py-2.5 last:border-b-0"
+                  className="flex items-center gap-3 border-b border-line px-3 py-2.5 last:border-b-0"
                 >
                   <button
                     type="button"
@@ -155,8 +155,8 @@ export function SettingsTab() {
           <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-hint">
             Reminders
           </h2>
-          <div className="overflow-hidden rounded-xl bg-card ring-1 ring-surface">
-            <label className="flex items-center gap-3 border-b border-surface px-3 py-3">
+          <div className="overflow-hidden rounded-xl bg-card ring-1 ring-line">
+            <label className="flex items-center gap-3 border-b border-line px-3 py-3">
               <span className="min-w-0 flex-1">
                 <span className="block text-[15px]">Daily digest</span>
                 <span className="block text-[12px] text-hint">

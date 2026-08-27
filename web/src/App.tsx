@@ -65,7 +65,7 @@ function TabBar() {
   ];
   return (
     <nav
-      className="flex shrink-0 border-t border-surface bg-card"
+      className="flex shrink-0 border-t border-line bg-card"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
       {tabs.map((t) => (

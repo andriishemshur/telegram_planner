@@ -42,7 +42,7 @@ export function Sheet(props: {
         onClick={onClose}
       />
       <div
-        className="sheet-enter relative max-h-[88%] overflow-y-auto rounded-t-2xl bg-card p-4 shadow-2xl"
+        className="sheet-enter relative max-h-[88%] overflow-y-auto rounded-t-2xl bg-card p-4 shadow-2xl ring-1 ring-line"
         style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))' }}
       >
         <div className="mb-3 flex items-center justify-between">

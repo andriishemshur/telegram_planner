@@ -6,14 +6,14 @@ export function Segmented<T extends string>(props: {
   onChange: (v: T) => void;
 }) {
   return (
-    <div className="flex gap-1 overflow-x-auto rounded-lg bg-surface p-1">
+    <div className="flex gap-1 overflow-x-auto rounded-lg border border-line bg-surface p-1">
       {props.options.map((o) => (
         <button
           key={o.value}
           type="button"
           onClick={() => props.onChange(o.value)}
           className={`shrink-0 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors ${
-            props.value === o.value ? 'bg-card text-fg shadow-sm' : 'text-hint'
+            props.value === o.value ? 'bg-accent text-accent-fg shadow-sm' : 'text-hint'
           }`}
         >
           {o.label}

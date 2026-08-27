@@ -37,15 +37,44 @@
   --color-danger: var(--color-ink-2);
 }
 
-/* color-mix is widely supported in modern WebViews; these keep the app usable
-   anywhere it is not, instead of collapsing every token to transparent. */
+/* color-mix is widely supported in modern WebViews; this keeps the app usable
+   anywhere it is not, instead of collapsing every token to transparent.
+
+   It must be plain `:root` rather than `@theme` — Tailwind hoists a nested
+   `@theme` out of its `@supports` wrapper, which made these fallbacks
+   unconditional and silently override the real ramp on every device. A plain
+   `:root` outside `@layer` wins only where the `@supports not` actually
+   matches. */
 @supports not (color: color-mix(in oklab, black 50%, white)) {
-  @theme {
+  :root {
     --color-ink-2: var(--tg-theme-text-color, #333333);
     --color-hint: var(--tg-theme-hint-color, #8a8a8e);
     --color-ink-4: var(--tg-theme-hint-color, #b0b0b4);
     --color-line: var(--tg-theme-secondary-bg-color, #e6e6ea);
     --color-surface: var(--tg-theme-secondary-bg-color, #f2f2f7);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Dark themes need a wider ramp than a mix from near-black provides.
+
+   Telegram's dark themes frequently hand us a near-pure-black background. The
+   ramp above then derives `line` at 12% and `surface` at 6% of that — both
+   nearly invisible — and `card = bg` leaves every card and sheet as an
+   unbounded black field with nothing to separate it from the page. Under a
+   dark theme we widen the greys and lift `card` one step off the page, so
+   structure reads through a faint fill *and* a visible hairline. `data-theme`
+   is set from `tg.colorScheme` in lib/telegram.ts; it defaults to light, which
+   is unchanged.
+   --------------------------------------------------------------------------- */
+@supports (color: color-mix(in oklab, black 50%, white)) {
+  :root[data-theme='dark'] {
+    --color-ink-2: color-mix(in oklab, var(--color-fg) 80%, var(--color-bg));
+    --color-hint: color-mix(in oklab, var(--color-fg) 54%, var(--color-bg));
+    --color-ink-4: color-mix(in oklab, var(--color-fg) 34%, var(--color-bg));
+    --color-line: color-mix(in oklab, var(--color-fg) 24%, var(--color-bg));
+    --color-surface: color-mix(in oklab, var(--color-fg) 14%, var(--color-bg));
+    --color-card: color-mix(in oklab, var(--color-fg) 5%, var(--color-bg));
   }
 }
 
