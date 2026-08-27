@@ -140,6 +140,15 @@ Emoji in the tab bar and buttons render differently on every OS and can't be wei
 recolored. A small inline SVG set (~12 icons, stroked, `currentColor`) instantly makes
 the app look designed rather than assembled. **~3 KB, half a day.**
 
+### 2.1b Grayscale design pass ✅ *shipped 2026-08-26*
+
+The client's own idea, done as a tonal ramp mixed with `color-mix(in oklab, ...)` from
+the user's own Telegram bg/text colours rather than fixed hex -- inverts correctly in
+dark themes. Urgency/priority/status now read through tone and fill instead of hue
+(overdue inverts to solid ink, priority is solid/mid/hollow). Side effect: colour-blind
+safe, which the old red/amber/green scheme wasn't. One token (`--color-urgent`) brings
+colour back if overdue ever needs to shout.
+
 ### 2.2 A proper date picker
 
 The native `<input type="date">` looks foreign, especially in dark mode. A custom sheet
@@ -252,11 +261,25 @@ one-off message). **Recommend promoting this above the rest of Tier 1.**
 - Covered by `test/home.test.ts`: section grouping, no-task-appears-twice,
   done-tasks-excluded, empty-for-new-user, tenancy, and auth.
 
+**Phase 1 (2026-08-26): real usage revealed the default was wrong.** 5 of 11 live tasks
+had no due date and were invisible on Home — the flagship screen failed for 2 of 3 real
+users. Added High priority and No date sections (a task is claimed by exactly one
+section, urgency first), Active projects with progress, and a streak chip in the
+header (survives a day that hasn't finished yet, so it doesn't read 0 every morning).
+Also fixed the actual cause of the quick-win flag's 0% adoption: the toggle sat below
+the fold, hidden by the keyboard -- moved directly under the title.
+
+**Phase 2 (2026-08-26): customisation, as agreed -- toggle + reorder only.** New
+`/settings` screen: every section has a checkbox and up/down reorder, saves instantly,
+Reset when changed from default. Deliberately no per-section config (Amazing Marvin is
+the cautionary tale for infinite configurability). `home_layout` is a nullable JSON
+column on `users`; NULL means "use the default."
+
 ### Tier 1 — small, high daily value
 
 | Feature | Why | Effort |
 |---|---|---|
-| **Settings screen** ⭐ | Timezone and reminder hour currently require editing the database. The API endpoint (`PATCH /api/me`) already exists — this is pure UI. | ~2 h |
+| ~~Settings screen~~ ✅ | Shipped 2026-08-27 as part of Phase 2 (§3.0) — Home layout toggles plus reminder hour/digest toggle, same screen. | done |
 | **Undo for deletes** ⭐ | Deletes are already *soft* — the data is still there. A 5-second "Undone?" toast would make deletion feel safe instead of scary. Needs one small restore endpoint. | ~3 h |
 | **Natural-language due dates** | Typing "call mum tomorrow" and having `tomorrow` become the due date is the single biggest capture-speed upgrade. Parse a small set of phrases (today/tomorrow/mon–sun/next week/in N days). | ~4 h |
 | **`/task` bot command** | Create a task directly from the bot, skipping the inbox round trip, for things you already know are tasks. | ~2 h |
@@ -317,9 +340,39 @@ point: a daily/weekly completion streak and a simple "N tasks done this week" st
 Home. Full RPG mechanics (Habitica-style) are polarizing for a tool that also holds
 serious work — start light, expand only if it resonates.
 
-**Next step:** client to test Sprint 2 (Home dashboard) and the two fixes above with
-real usage, and gather reactions from other testers, before prioritizing which of the
-four threads above to act on.
+**Resolved (2026-08-26):** B/W design shipped as the grayscale pass above (§2.1b).
+Customisation shipped as Phase 2 above (§3.0), scoped exactly as agreed --
+toggle + reorder only. Gamification's light-touch version shipped as the streak chip
+(Phase 1). Competitive analysis was informational, no action needed.
+Remaining open thread: whether gamification goes any further than the streak -- no
+signal either way yet, leave it as is until real usage says otherwise.
+
+---
+
+## 3.6 Shipped outside the original roadmap (2026-08-26–27)
+
+Real production data and real feedback drove work the roadmap didn't anticipate --
+recorded here for completeness, not filed under a wave that didn't predict it.
+
+- **EU data jurisdiction.** Migrated prod D1 to a jurisdiction=eu database (create +
+  migrate + export/import + repoint, since jurisdiction is fixed at creation). Verified
+  row-count-identical before/after.
+- **Encryption at rest.** Task/inbox/project text content (title/notes/body/goal) is
+  AES-256-GCM encrypted in the database -- protects against a leaked backup or raw SQL
+  access, explicitly does not hide data from whoever holds `ENCRYPTION_KEY`. Search moved
+  from SQL `LIKE` to in-app matching after decrypting (capped at 300 rows scanned).
+  Zero-downtime migration via a legacy-plaintext fallback + one-time backfill script.
+  **The key itself now needs the same backup discipline as the data** -- see §4.1.
+- **Bug: "Can't create" showed no reason (Artem's report).** Every mutation's error
+  handler discarded the real error and showed a fixed string; the server's own message
+  was generic too. Fixed end to end -- the server now sends a specific, field-named
+  reason, the client shows it verbatim. Also closed a real gap this surfaced: a create
+  sheet's submit handler fired unconditionally regardless of the button's `enabled`
+  state -- added a same-process guard so an invalid submit can't reach the network at all.
+- **Bug: MainButton flickered while typing.** `useMainButton`'s effect depended on the
+  `onClick` closure identity, which changes every keystroke -- tore the button down and
+  rebuilt it on every character. Fixed with a ref; quantified before/after with an
+  instrumented stub (14 keystrokes: 14 show+hide calls -> 1 show, 0 hide).
 
 ---
 
@@ -332,7 +385,10 @@ Unglamorous, but this is what keeps a personal tool alive for years.
 Right now backups depend on you remembering a weekly command. Add a **weekly cron** that
 runs `d1 export` and pushes it somewhere durable (R2 has a free tier, or email it to
 yourself). An export you never take is not a backup.
-**Effort:** ~3 h. Highest-value item in this section.
+**Effort:** ~3 h. Highest-value item in this section -- more so now than when this was
+written: data is encrypted, so a backup that's actually taken regularly is the only
+thing standing between "fine" and "gone," alongside the key backup already done
+(see README's Data protection section).
 
 ### 4.2 Error visibility
 
@@ -392,8 +448,11 @@ sprint: the custom date picker (§2.2). Icons (2.1), date picker (2.2),
 dark-theme contrast (2.3), plus the settings screen (Tier 1) so the app is
 self-sufficient.
 
-**Sprint 4 — "make it safe and quick to capture" (2–3 days).** Undo (Tier 1),
-natural-language dates (Tier 1), automated backups (4.1), error alerts (4.2).
+**Sprint 4 — "make it safe and quick to capture" (2–3 days). ← next, if picking
+proactively.** Automated backups (4.1) is the strongest candidate in this sprint now --
+it's the one remaining item that's pure downside protection with nobody asking for it
+yet, which is exactly the kind of thing worth doing before it's needed. Undo (Tier 1),
+natural-language dates (Tier 1), and error alerts (4.2) round it out.
 
 **Then: live with it for a few weeks.** After that, what to build next won't be a
 guess — the friction you actually hit will name the feature. Areas, subtasks, and
@@ -406,7 +465,9 @@ recurring tasks are all queued up and additive whenever you want them.
 The most valuable thing in this document isn't any single feature — it's this:
 **the app already does what you asked for, and it works.** Everything above is
 optional. The failure mode for a personal tool isn't missing features, it's building
-so many that the tool stops being used. Sprint 1 and Sprint 2 are the parts I'd call
-unambiguously worth doing — one because the data proves it, the other because a real
-user's friction proves it. Everything after should be pulled by more of that same kind
-of evidence, not pushed by a roadmap.
+so many that the tool stops being used. Sprint 1, Sprint 2, and Sprint 3 are the parts
+I'd call unambiguously worth doing — the data proved Sprint 1, real users' friction
+proved Sprint 2, and the client's own request proved Sprint 3. Everything after should
+be pulled by more of that same kind of evidence, not pushed by a roadmap. Backups
+(§4.1) are the one exception worth doing without waiting for evidence — you don't get
+a friction signal for a backup you needed until it's too late to matter.
