@@ -4,6 +4,7 @@ import { Field, Sheet, inputClass } from '../../components/Sheet';
 import { Segmented } from '../../components/Chips';
 import { Icon } from '../../components/Icon';
 import { useProjects } from '../../api/hooks';
+import { useT } from '../../i18n';
 
 export type TaskFormValue = {
   title: string;
@@ -35,6 +36,7 @@ export function TaskSheet(props: {
     projectId: props.initial.projectId ?? '',
   });
   const projects = useProjects();
+  const t = useT();
   const set = <K extends keyof TaskFormValue>(k: K, val: TaskFormValue[K]) =>
     setV((s) => ({ ...s, [k]: val }));
 
@@ -49,12 +51,12 @@ export function TaskSheet(props: {
         onClick: () => props.onSubmit(v),
       }}
     >
-      <Field label="Title">
+      <Field label={t.taskSheet.title}>
         <input
           className={inputClass}
           value={v.title}
           onChange={(e) => set('title', e.target.value)}
-          placeholder="What needs doing?"
+          placeholder={t.taskSheet.titlePlaceholder}
           maxLength={500}
           autoFocus
         />
@@ -72,43 +74,43 @@ export function TaskSheet(props: {
         }`}
       >
         <Icon name="bolt" size={13} />
-        <span>Quick win</span>
+        <span>{t.taskSheet.quickWin}</span>
       </button>
 
-      <Field label="Notes">
+      <Field label={t.taskSheet.notes}>
         <textarea
           className={`${inputClass} min-h-20 resize-y`}
           value={v.notes}
           onChange={(e) => set('notes', e.target.value)}
-          placeholder="Details, links, context…"
+          placeholder={t.taskSheet.notesPlaceholder}
         />
       </Field>
       {props.showStatus && (
-        <Field label="Status">
+        <Field label={t.taskSheet.status}>
           <Segmented
             value={v.status}
             onChange={(s) => set('status', s)}
             options={[
-              { value: 'todo', label: 'To do' },
-              { value: 'in_progress', label: 'Doing' },
-              { value: 'blocked', label: 'Blocked' },
-              { value: 'done', label: 'Done' },
+              { value: 'todo', label: t.taskSheet.statusOptions.todo },
+              { value: 'in_progress', label: t.taskSheet.statusOptions.in_progress },
+              { value: 'blocked', label: t.taskSheet.statusOptions.blocked },
+              { value: 'done', label: t.taskSheet.statusOptions.done },
             ]}
           />
         </Field>
       )}
-      <Field label="Priority">
+      <Field label={t.taskSheet.priority}>
         <Segmented
           value={v.priority}
           onChange={(p) => set('priority', p)}
           options={[
-            { value: 'high', label: 'High' },
-            { value: 'medium', label: 'Medium' },
-            { value: 'low', label: 'Low' },
+            { value: 'high', label: t.taskSheet.priorityOptions.high },
+            { value: 'medium', label: t.taskSheet.priorityOptions.medium },
+            { value: 'low', label: t.taskSheet.priorityOptions.low },
           ]}
         />
       </Field>
-      <Field label="Due date">
+      <Field label={t.taskSheet.dueDate}>
         <input
           type="date"
           className={inputClass}
@@ -117,13 +119,13 @@ export function TaskSheet(props: {
         />
       </Field>
       {!props.lockProject && (
-        <Field label="Project">
+        <Field label={t.taskSheet.project}>
           <select
             className={inputClass}
             value={v.projectId}
             onChange={(e) => set('projectId', e.target.value)}
           >
-            <option value="">No project</option>
+            <option value="">{t.taskSheet.noProject}</option>
             {(projects.data?.items ?? [])
               .filter((p) => p.status === 'active' || p.id === v.projectId)
               .map((p) => (

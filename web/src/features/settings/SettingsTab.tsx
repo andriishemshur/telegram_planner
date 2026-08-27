@@ -1,14 +1,12 @@
 import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { HomeSectionId } from '@shared/types';
-import {
-  ALL_HOME_SECTIONS,
-  DEFAULT_HOME_LAYOUT,
-  HOME_SECTION_LABELS,
-} from '@shared/home';
+import { LOCALES, LOCALE_NAMES, localeFromLanguageCode, type Locale } from '@shared/i18n';
+import { ALL_HOME_SECTIONS, DEFAULT_HOME_LAYOUT } from '@shared/home';
 import { useMe, usePatchMe } from '../../api/hooks';
 import { ErrorState, ListSkeleton, listState } from '../../components/States';
-import { useBackButton } from '../../lib/telegram';
+import { useBackButton, tg } from '../../lib/telegram';
+import { useT } from '../../i18n';
 
 /** Enabled sections in order, then everything switched off, so all are listed. */
 function orderedRows(layout: HomeSectionId[]): Array<{ id: HomeSectionId; on: boolean }> {
@@ -20,6 +18,7 @@ function orderedRows(layout: HomeSectionId[]): Array<{ id: HomeSectionId; on: bo
 }
 
 export function SettingsTab() {
+  const t = useT();
   const me = useMe();
   const navigate = useNavigate();
   const patchMe = usePatchMe();
@@ -57,20 +56,24 @@ export function SettingsTab() {
     layout.length === DEFAULT_HOME_LAYOUT.length &&
     layout.every((id, i) => id === DEFAULT_HOME_LAYOUT[i]);
 
+  // What "Automatic" would resolve to, shown next to that option.
+  const autoName = LOCALE_NAMES[localeFromLanguageCode(tg?.initDataUnsafe?.user?.language_code)];
+  const localeValue: 'auto' | Locale = user.locale ?? 'auto';
+
   return (
     <div className="flex h-full flex-col">
       <header className="px-4 pb-1 pt-4">
         <button type="button" onClick={goBack} className="mb-1 text-sm text-link">
-          ‹ Home
+          {t.settings.back}
         </button>
-        <h1 className="text-lg font-semibold">Settings</h1>
+        <h1 className="text-lg font-semibold">{t.settings.title}</h1>
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-4 pt-2">
         <section className="mb-6">
           <div className="mb-2 flex items-baseline justify-between gap-2">
             <h2 className="text-xs font-semibold uppercase tracking-wide text-hint">
-              Home screen
+              {t.settings.homeScreen}
             </h2>
             {!isDefault && (
               <button
@@ -78,18 +81,15 @@ export function SettingsTab() {
                 onClick={() => save([...DEFAULT_HOME_LAYOUT])}
                 className="text-[13px] text-link"
               >
-                Reset
+                {t.settings.reset}
               </button>
             )}
           </div>
-          <p className="mb-3 text-[13px] text-hint">
-            Choose which sections appear, and in what order. Empty sections stay hidden
-            either way.
-          </p>
+          <p className="mb-3 text-[13px] text-hint">{t.settings.homeScreenHint}</p>
 
           <div className="overflow-hidden rounded-xl bg-card ring-1 ring-line">
             {rows.map(({ id, on }, i) => {
-              const label = HOME_SECTION_LABELS[id];
+              const label = t.sections[id];
               const pos = layout.indexOf(id);
               return (
                 <div
@@ -100,7 +100,7 @@ export function SettingsTab() {
                     type="button"
                     role="switch"
                     aria-checked={on}
-                    aria-label={`${on ? 'Hide' : 'Show'} ${label.title}`}
+                    aria-label={on ? t.settings.hideAria(label.title) : t.settings.showAria(label.title)}
                     onClick={() => toggle(id)}
                     className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 text-xs ${
                       on
@@ -122,7 +122,7 @@ export function SettingsTab() {
                     <span className="flex shrink-0 gap-1">
                       <button
                         type="button"
-                        aria-label={`Move ${label.title} up`}
+                        aria-label={t.settings.moveUpAria(label.title)}
                         disabled={pos <= 0}
                         onClick={() => move(id, -1)}
                         className="h-8 w-8 rounded-lg bg-surface text-sm disabled:opacity-30"
@@ -131,7 +131,7 @@ export function SettingsTab() {
                       </button>
                       <button
                         type="button"
-                        aria-label={`Move ${label.title} down`}
+                        aria-label={t.settings.moveDownAria(label.title)}
                         disabled={pos < 0 || pos >= layout.length - 1}
                         onClick={() => move(id, 1)}
                         className="h-8 w-8 rounded-lg bg-surface text-sm disabled:opacity-30"
@@ -142,7 +142,7 @@ export function SettingsTab() {
                   )}
                   {!on && i === layout.length && (
                     <span className="shrink-0 text-[11px] uppercase tracking-wide text-hint">
-                      Hidden
+                      {t.settings.hidden}
                     </span>
                   )}
                 </div>
@@ -153,15 +153,39 @@ export function SettingsTab() {
 
         <section className="mb-6">
           <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-hint">
-            Reminders
+            {t.settings.language}
+          </h2>
+          <div className="overflow-hidden rounded-xl bg-card ring-1 ring-line">
+            <label className="flex items-center gap-3 px-3 py-3">
+              <span className="min-w-0 flex-1 text-[15px]">{t.settings.language}</span>
+              <select
+                className="shrink-0 rounded-lg bg-surface px-3 py-1.5 text-sm outline-none"
+                value={localeValue}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  patchMe.mutate({ locale: v === 'auto' ? null : (v as Locale) });
+                }}
+              >
+                <option value="auto">{t.settings.languageAutoDetected(autoName)}</option>
+                {LOCALES.map((l) => (
+                  <option key={l} value={l}>
+                    {LOCALE_NAMES[l]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <section className="mb-6">
+          <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-hint">
+            {t.settings.reminders}
           </h2>
           <div className="overflow-hidden rounded-xl bg-card ring-1 ring-line">
             <label className="flex items-center gap-3 border-b border-line px-3 py-3">
               <span className="min-w-0 flex-1">
-                <span className="block text-[15px]">Daily digest</span>
-                <span className="block text-[12px] text-hint">
-                  One message a day, only when something is due
-                </span>
+                <span className="block text-[15px]">{t.settings.dailyDigest}</span>
+                <span className="block text-[12px] text-hint">{t.settings.dailyDigestHint}</span>
               </span>
               <input
                 type="checkbox"
@@ -171,7 +195,7 @@ export function SettingsTab() {
               />
             </label>
             <label className="flex items-center gap-3 px-3 py-3">
-              <span className="min-w-0 flex-1 text-[15px]">Send at</span>
+              <span className="min-w-0 flex-1 text-[15px]">{t.settings.sendAt}</span>
               <select
                 className="shrink-0 rounded-lg bg-surface px-3 py-1.5 text-sm outline-none"
                 value={user.reminderHour}
@@ -185,9 +209,7 @@ export function SettingsTab() {
               </select>
             </label>
           </div>
-          <p className="mt-2 text-[12px] text-hint">
-            Times are in {user.timezone}.
-          </p>
+          <p className="mt-2 text-[12px] text-hint">{t.settings.timesIn(user.timezone)}</p>
         </section>
       </div>
     </div>

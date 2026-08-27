@@ -2,6 +2,7 @@ import type { ApiTask } from '@shared/types';
 import { DueChip, priorityDot, todayStr } from '../../components/Chips';
 import { Icon } from '../../components/Icon';
 import { usePatchTask } from '../../api/hooks';
+import { useT } from '../../i18n';
 
 export function TaskRow(props: {
   task: ApiTask;
@@ -9,6 +10,7 @@ export function TaskRow(props: {
   onOpen: (task: ApiTask) => void;
 }) {
   const { task } = props;
+  const t = useT();
   const patchTask = usePatchTask();
   const done = task.status === 'done';
 
@@ -16,7 +18,7 @@ export function TaskRow(props: {
     <div className="flex items-center gap-3 border-b border-line px-4 py-3 last:border-b-0">
       <button
         type="button"
-        aria-label={done ? 'Reopen task' : 'Complete task'}
+        aria-label={done ? t.tasks.reopenAria : t.tasks.completeAria}
         onClick={() =>
           patchTask.mutate({ id: task.id, patch: { status: done ? 'todo' : 'done' } })
         }
@@ -39,7 +41,7 @@ export function TaskRow(props: {
           {task.quick && (
             <span
               className="flex items-center rounded bg-surface px-1 py-0.5 text-ink-2"
-              title="Quick win — 10–15 minutes"
+              title={t.tasks.quickWinTooltip}
             >
               <Icon name="bolt" size={11} />
             </span>

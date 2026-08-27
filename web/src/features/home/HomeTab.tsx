@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { ApiHome, ApiTask } from '@shared/types';
+import type { ApiHome, ApiTask, HomeSectionId } from '@shared/types';
 import { useCreateTask, useHome, usePatchTask } from '../../api/hooks';
 import {
   ErrorState,
@@ -11,17 +11,11 @@ import {
 } from '../../components/States';
 import { Field, Sheet, inputClass } from '../../components/Sheet';
 import { Icon } from '../../components/Icon';
+import { useT } from '../../i18n';
+import type { Strings } from '../../i18n/types';
 import { TaskRow } from '../tasks/TaskRow';
 import { TaskSheet, type TaskFormValue } from '../tasks/TaskSheet';
 import { SECTIONS, tasksFor } from './sections';
-import type { HomeSectionId } from '@shared/types';
-
-function greeting(hour: number): string {
-  if (hour < 5) return 'Still up';
-  if (hour < 12) return 'Good morning';
-  if (hour < 18) return 'Good afternoon';
-  return 'Good evening';
-}
 
 /**
  * The streak lives in the header rather than as a section of its own: it's a
@@ -29,6 +23,7 @@ function greeting(hour: number): string {
  * it — which defeats the point of a motivator.
  */
 function StreakChip({ streak }: { streak: ApiHome['streak'] }) {
+  const t = useT();
   if (streak.days === 0) return null;
   return (
     <span
@@ -37,8 +32,8 @@ function StreakChip({ streak }: { streak: ApiHome['streak'] }) {
       }`}
       title={
         streak.completedToday
-          ? `${streak.days}-day streak — today counted`
-          : `${streak.days}-day streak — nothing done today yet`
+          ? t.home.streakToday(streak.days)
+          : t.home.streakPending(streak.days)
       }
     >
       <Icon name="flame" size={12} />
@@ -53,6 +48,7 @@ function TaskSection(props: {
   tasks: ApiTask[];
   onOpen: (t: ApiTask) => void;
 }) {
+  const t = useT();
   return (
     <section className="mb-4">
       <h2
@@ -60,11 +56,11 @@ function TaskSection(props: {
           props.accent ?? 'text-hint'
         }`}
       >
-        {props.title} · {props.tasks.length}
+        {t.home.countedHeading(props.title, props.tasks.length)}
       </h2>
       <div className="bg-card">
-        {props.tasks.map((t) => (
-          <TaskRow key={t.id} task={t} onOpen={props.onOpen} />
+        {props.tasks.map((task) => (
+          <TaskRow key={task.id} task={task} onOpen={props.onOpen} />
         ))}
       </div>
     </section>
@@ -73,15 +69,17 @@ function TaskSection(props: {
 
 function ProjectsSection({
   home,
+  t,
   onOpen,
 }: {
   home: ApiHome;
+  t: Strings;
   onOpen: (id: string) => void;
 }) {
   return (
     <section className="mb-4">
       <h2 className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-hint">
-        {SECTIONS.projects.title} · {home.projects.length}
+        {t.home.countedHeading(t.sections.projects.title, home.projects.length)}
       </h2>
       <div className="flex flex-col gap-2 px-4">
         {home.projects.map((p) => {
@@ -102,7 +100,7 @@ function ProjectsSection({
                   <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
                 </div>
                 <span className="shrink-0 text-[11px] text-hint">
-                  {p.progress.done}/{p.progress.total}
+                  {t.home.projectProgress(p.progress.done, p.progress.total)}
                 </span>
               </div>
             </button>
@@ -114,6 +112,7 @@ function ProjectsSection({
 }
 
 export function HomeTab() {
+  const t = useT();
   const home = useHome();
   const navigate = useNavigate();
   const patchTask = usePatchTask();
@@ -136,11 +135,11 @@ export function HomeTab() {
   const visible = layout.filter((id) => SECTIONS[id] && !SECTIONS[id].isEmpty(data));
   const nothingToShow = visible.length === 0;
 
-  const summary = [
-    data.overdue.length > 0 ? `${data.overdue.length} overdue` : null,
-    data.dueToday.length > 0 ? `${data.dueToday.length} due today` : null,
-    data.noDate.length > 0 ? `${data.noDate.length} undated` : null,
-  ].filter(Boolean);
+  const summary = t.home.summary({
+    overdue: data.overdue.length,
+    dueToday: data.dueToday.length,
+    noDate: data.noDate.length,
+  });
 
   const submitEdit = (v: TaskFormValue) => {
     if (!editing) return;
@@ -164,13 +163,11 @@ export function HomeTab() {
       <header className="flex items-start justify-between gap-2 px-4 pb-1 pt-4">
         <div className="min-w-0">
           <h1 className="flex items-center gap-2 text-lg font-semibold">
-            <span className="truncate">
-              {greeting(new Date().getHours())}
-            </span>
+            <span className="truncate">{t.home.greeting(new Date().getHours())}</span>
             <StreakChip streak={streak} />
           </h1>
           <p className="text-[13px] text-hint">
-            {nothingToShow ? 'Nothing needs you right now.' : summary.join(' · ')}
+            {nothingToShow ? t.home.nothingNeedsYou : summary}
           </p>
         </div>
         <span className="flex shrink-0 items-center gap-2">
@@ -179,11 +176,11 @@ export function HomeTab() {
             onClick={() => setQuickAdd(true)}
             className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-fg"
           >
-            + Today
+            {t.home.todayButton}
           </button>
           <button
             type="button"
-            aria-label="Settings"
+            aria-label={t.home.settingsAria}
             onClick={() => navigate('/settings')}
             className="flex items-center rounded-lg bg-surface px-2.5 py-2 text-ink-2"
           >
@@ -199,9 +196,7 @@ export function HomeTab() {
           <div className="flex flex-col items-center gap-2 px-8 py-16 text-center">
             <span className="h-px w-8 bg-line" />
             <p className="text-sm text-hint">
-              {layout.length === 0
-                ? 'Every section is switched off — turn some back on in Settings.'
-                : 'Nothing on your plate. Add something with + Today, or capture a thought by messaging the bot.'}
+              {layout.length === 0 ? t.home.allSectionsOff : t.home.nothingOnPlate}
             </p>
           </div>
         ) : (
@@ -211,6 +206,7 @@ export function HomeTab() {
                 <ProjectsSection
                   key={id}
                   home={data}
+                  t={t}
                   onOpen={(pid) => navigate(`/projects/${pid}`)}
                 />
               );
@@ -224,19 +220,16 @@ export function HomeTab() {
                   className="mx-4 mb-4 flex w-[calc(100%-2rem)] items-center gap-2 rounded-xl bg-surface px-3 py-3 text-left"
                 >
                   <Icon name="inbox" size={18} className="shrink-0 text-ink-2" />
-                  <span className="flex-1 text-[15px]">
-                    {counts.inboxNew} new in your inbox
-                  </span>
+                  <span className="flex-1 text-[15px]">{t.home.inboxNudge(counts.inboxNew)}</span>
                   <Icon name="chevron" size={16} className="shrink-0 text-hint" />
                 </button>
               );
             }
-            const def = SECTIONS[id];
             return (
               <TaskSection
                 key={id}
-                title={def.title}
-                accent={def.accent}
+                title={t.sections[id].title}
+                accent={SECTIONS[id].accent}
                 tasks={tasksFor(data, id)}
                 onOpen={setEditing}
               />
@@ -247,16 +240,16 @@ export function HomeTab() {
 
       {quickAdd && (
         <Sheet
-          title="Add for today"
+          title={t.home.addForToday}
           onClose={() => setQuickAdd(false)}
           action={{
-            text: 'Add',
+            text: t.common.add,
             enabled: quickTitle.trim().length > 0,
             busy: createTask.isPending,
             onClick: () => createTask.mutate({ title: quickTitle.trim(), dueDate: today }),
           }}
         >
-          <Field label="What do you need to do today?">
+          <Field label={t.home.addForTodayField}>
             <input
               className={inputClass}
               value={quickTitle}
@@ -270,8 +263,8 @@ export function HomeTab() {
 
       {editing && (
         <TaskSheet
-          title="Edit task"
-          submitText="Save"
+          title={t.home.editTask}
+          submitText={t.common.save}
           showStatus
           busy={false}
           initial={{

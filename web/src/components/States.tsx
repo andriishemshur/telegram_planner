@@ -1,4 +1,5 @@
 import { Icon } from './Icon';
+import { useT } from '../i18n';
 
 export function ListSkeleton({ rows = 5 }: { rows?: number }) {
   return (
@@ -56,24 +57,24 @@ export function isStale(query: QueryLike): boolean {
 }
 
 export function StaleBanner() {
+  const t = useT();
   return (
-    <p className="px-4 pb-2 text-center text-[11px] text-hint">
-      Offline — showing your last saved view
-    </p>
+    <p className="px-4 pb-2 text-center text-[11px] text-hint">{t.common.offline}</p>
   );
 }
 
 export function ErrorState({ onRetry }: { onRetry: () => void }) {
+  const t = useT();
   return (
     <div className="flex flex-col items-center gap-3 px-8 py-16 text-center">
       <Icon name="alert" size={28} className="text-ink-4" />
-      <p className="text-sm text-hint">Couldn't load this. Check your connection.</p>
+      <p className="text-sm text-hint">{t.common.errorLoad}</p>
       <button
         type="button"
         onClick={onRetry}
         className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-fg"
       >
-        Retry
+        {t.common.retry}
       </button>
     </div>
   );

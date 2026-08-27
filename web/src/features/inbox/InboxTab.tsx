@@ -18,9 +18,8 @@ import {
 import { Field, Sheet, inputClass } from '../../components/Sheet';
 import { Segmented, relativeTime } from '../../components/Chips';
 import { confirmDialog } from '../../lib/telegram';
+import { useT, useLocale } from '../../i18n';
 import { TaskSheet, type TaskFormValue } from '../tasks/TaskSheet';
-
-const TYPE_LABEL: Record<InboxType, string> = { note: 'Note', idea: 'Idea', task: 'Task' };
 
 type SheetState =
   | { kind: 'convert-task'; item: ApiInboxItem }
@@ -29,6 +28,8 @@ type SheetState =
   | null;
 
 export function InboxTab() {
+  const t = useT();
+  const locale = useLocale();
   const [view, setView] = useState<'new' | 'processed'>('new');
   const [sheet, setSheet] = useState<SheetState>(null);
   const inbox = useInbox(view);
@@ -63,8 +64,8 @@ export function InboxTab() {
             value={view}
             onChange={setView}
             options={[
-              { value: 'new', label: 'New' },
-              { value: 'processed', label: 'Processed' },
+              { value: 'new', label: t.inbox.view.new },
+              { value: 'processed', label: t.inbox.view.processed },
             ]}
           />
         </div>
@@ -76,7 +77,7 @@ export function InboxTab() {
           }}
           className="shrink-0 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-fg"
         >
-          + Add
+          {t.inbox.add}
         </button>
       </div>
 
@@ -88,20 +89,16 @@ export function InboxTab() {
         ) : listState(inbox) === 'error' ? (
           <ErrorState onRetry={() => void inbox.refetch()} />
         ) : inbox.data!.items.length === 0 ? (
-          <EmptyState
-            text={
-              view === 'new'
-                ? 'Nothing in your inbox — send the bot a message and it lands here.'
-                : 'Nothing processed yet — convert an inbox item to see it here.'
-            }
-          />
+          <EmptyState text={view === 'new' ? t.inbox.emptyNew : t.inbox.emptyProcessed} />
         ) : (
           <div className="flex flex-col gap-2">
             {inbox.data!.items.map((item) => (
               <article key={item.id} className="rounded-xl bg-card p-3 shadow-sm ring-1 ring-line">
                 <div className="mb-1 flex items-start justify-between gap-2">
                   <h3 className="min-w-0 flex-1 text-[15px] font-medium">{item.title}</h3>
-                  <span className="shrink-0 text-[11px] text-hint">{relativeTime(item.createdAt)}</span>
+                  <span className="shrink-0 text-[11px] text-hint">
+                    {relativeTime(item.createdAt, t, locale)}
+                  </span>
                 </div>
                 {item.body && <p className="mb-2 line-clamp-2 text-[13px] text-hint">{item.body}</p>}
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -116,14 +113,14 @@ export function InboxTab() {
                           patchInbox.mutate({ id: item.id, patch: { type: next } });
                         }}
                       >
-                        {TYPE_LABEL[item.type]}
+                        {t.inbox.type[item.type]}
                       </button>
                       <button
                         type="button"
                         className="rounded-md bg-surface px-2 py-1 text-[12px] font-medium text-ink-2"
                         onClick={() => setSheet({ kind: 'convert-task', item })}
                       >
-                        → Task
+                        {t.inbox.toTask}
                       </button>
                       <button
                         type="button"
@@ -134,29 +131,29 @@ export function InboxTab() {
                           setSheet({ kind: 'convert-project', item });
                         }}
                       >
-                        → Project
+                        {t.inbox.toProject}
                       </button>
                       <span className="flex-1" />
                       <button
                         type="button"
-                        aria-label="Delete"
+                        aria-label={t.inbox.deleteAria}
                         className="rounded-md px-2 py-1 text-[12px] text-hint"
                         onClick={() => {
-                          void confirmDialog('Delete this inbox item?').then((ok) => {
+                          void confirmDialog(t.inbox.confirmDelete).then((ok) => {
                             if (ok) deleteInbox.mutate({ id: item.id });
                           });
                         }}
                       >
-                        Delete
+                        {t.inbox.delete}
                       </button>
                     </>
                   ) : (
                     <span className="text-[12px] text-hint">
                       {item.convertedTaskId
-                        ? 'became a task'
+                        ? t.inbox.becameTask
                         : item.convertedProjectId
-                          ? 'became a project'
-                          : TYPE_LABEL[item.type]}
+                          ? t.inbox.becameProject
+                          : t.inbox.type[item.type]}
                     </span>
                   )}
                 </div>
@@ -168,8 +165,8 @@ export function InboxTab() {
 
       {sheet?.kind === 'convert-task' && (
         <TaskSheet
-          title="Convert to task"
-          submitText="Create task"
+          title={t.inbox.convertToTask}
+          submitText={t.inbox.createTask}
           busy={convert.isPending}
           initial={{ title: sheet.item.title, notes: sheet.item.body ?? '' }}
           onSubmit={submitTaskConvert(sheet.item)}
@@ -179,10 +176,10 @@ export function InboxTab() {
 
       {sheet?.kind === 'convert-project' && (
         <Sheet
-          title="Convert to project"
+          title={t.inbox.convertToProject}
           onClose={() => setSheet(null)}
           action={{
-            text: 'Create project',
+            text: t.inbox.createProject,
             enabled: projTitle.trim().length > 0,
             busy: convert.isPending,
             onClick: () =>
@@ -196,7 +193,7 @@ export function InboxTab() {
               }),
           }}
         >
-          <Field label="Title">
+          <Field label={t.projects.projectTitle}>
             <input
               className={inputClass}
               value={projTitle}
@@ -205,12 +202,12 @@ export function InboxTab() {
               autoFocus
             />
           </Field>
-          <Field label="Goal">
+          <Field label={t.inbox.goal}>
             <textarea
               className={`${inputClass} min-h-20 resize-y`}
               value={projGoal}
               onChange={(e) => setProjGoal(e.target.value)}
-              placeholder="What does done look like?"
+              placeholder={t.inbox.goalPlaceholder}
             />
           </Field>
         </Sheet>
@@ -218,16 +215,16 @@ export function InboxTab() {
 
       {sheet?.kind === 'add' && (
         <Sheet
-          title="Add to inbox"
+          title={t.inbox.addToInbox}
           onClose={() => setSheet(null)}
           action={{
-            text: 'Add',
+            text: t.common.add,
             enabled: addTitle.trim().length > 0,
             busy: createInbox.isPending,
             onClick: () => createInbox.mutate({ title: addTitle.trim() }),
           }}
         >
-          <Field label="What's on your mind?">
+          <Field label={t.inbox.whatsOnMind}>
             <input
               className={inputClass}
               value={addTitle}

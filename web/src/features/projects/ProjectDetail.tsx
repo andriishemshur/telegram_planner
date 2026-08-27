@@ -12,10 +12,12 @@ import { ErrorState, ListSkeleton, listState } from '../../components/States';
 import { Field, Sheet, inputClass } from '../../components/Sheet';
 import { Segmented } from '../../components/Chips';
 import { confirmDialog, useBackButton } from '../../lib/telegram';
+import { useT } from '../../i18n';
 import { TaskRow } from '../tasks/TaskRow';
 import { TaskSheet, type TaskFormValue } from '../tasks/TaskSheet';
 
 export function ProjectDetail() {
+  const t = useT();
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const goBack = useCallback(() => navigate('/projects'), [navigate]);
@@ -55,7 +57,7 @@ export function ProjectDetail() {
       <div className="p-4 pb-2">
         <div className="mb-1 flex items-center gap-2">
           <button type="button" onClick={goBack} className="text-sm text-link">
-            ‹ Projects
+            {t.projectDetail.back}
           </button>
         </div>
         <div className="flex items-start justify-between gap-2">
@@ -70,7 +72,7 @@ export function ProjectDetail() {
               setSheet('edit');
             }}
           >
-            Edit
+            {t.projectDetail.edit}
           </button>
         </div>
         {project.goal && <p className="mt-1 text-[13px] text-hint">{project.goal}</p>}
@@ -79,20 +81,18 @@ export function ProjectDetail() {
       <div className="min-h-0 flex-1 overflow-y-auto pb-4">
         <div className="flex items-center justify-between px-4 py-2">
           <span className="text-xs font-semibold uppercase tracking-wide text-hint">
-            Tasks · {done.length}/{tasks.length} done
+            {t.projectDetail.tasksHeader(done.length, tasks.length)}
           </span>
           <button
             type="button"
             className="rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold text-accent-fg"
             onClick={() => setSheet('new-task')}
           >
-            + Task
+            {t.projectDetail.addTask}
           </button>
         </div>
         {tasks.length === 0 ? (
-          <p className="px-4 py-8 text-center text-sm text-hint">
-            No tasks yet — add the first step.
-          </p>
+          <p className="px-4 py-8 text-center text-sm text-hint">{t.projectDetail.noTasksYet}</p>
         ) : (
           <>
             {open.map((t) => (
@@ -107,8 +107,8 @@ export function ProjectDetail() {
 
       {sheet === 'new-task' && (
         <TaskSheet
-          title={`New task in ${project.title}`}
-          submitText="Add task"
+          title={t.projectDetail.newTaskIn(project.title)}
+          submitText={t.tasks.addTaskSubmit}
           lockProject
           busy={createTask.isPending}
           initial={{}}
@@ -119,8 +119,8 @@ export function ProjectDetail() {
 
       {typeof sheet === 'object' && sheet !== null && 'task' in sheet && (
         <TaskSheet
-          title="Edit task"
-          submitText="Save"
+          title={t.projectDetail.editTask}
+          submitText={t.projectDetail.save}
           showStatus
           busy={false}
           initial={{
@@ -153,10 +153,10 @@ export function ProjectDetail() {
 
       {sheet === 'edit' && (
         <Sheet
-          title="Edit project"
+          title={t.projectDetail.editProject}
           onClose={() => setSheet(null)}
           action={{
-            text: 'Save',
+            text: t.projectDetail.save,
             enabled: editTitle.trim().length > 0,
             onClick: () => {
               patchProject.mutate({
@@ -171,7 +171,7 @@ export function ProjectDetail() {
             },
           }}
         >
-          <Field label="Title">
+          <Field label={t.projects.projectTitle}>
             <input
               className={inputClass}
               value={editTitle}
@@ -179,22 +179,22 @@ export function ProjectDetail() {
               maxLength={500}
             />
           </Field>
-          <Field label="Goal">
+          <Field label={t.inbox.goal}>
             <textarea
               className={`${inputClass} min-h-20 resize-y`}
               value={editGoal}
               onChange={(e) => setEditGoal(e.target.value)}
             />
           </Field>
-          <Field label="Status">
+          <Field label={t.projectDetail.status}>
             <Segmented
               value={editStatus}
               onChange={setEditStatus}
               options={[
-                { value: 'active', label: 'Active' },
-                { value: 'paused', label: 'Paused' },
-                { value: 'done', label: 'Done' },
-                { value: 'archived', label: 'Archived' },
+                { value: 'active', label: t.projectDetail.statusOptions.active },
+                { value: 'paused', label: t.projectDetail.statusOptions.paused },
+                { value: 'done', label: t.projectDetail.statusOptions.done },
+                { value: 'archived', label: t.projectDetail.statusOptions.archived },
               ]}
             />
           </Field>
@@ -202,18 +202,16 @@ export function ProjectDetail() {
             type="button"
             className="mt-2 w-full rounded-xl border border-line py-2.5 text-sm font-semibold text-ink-2"
             onClick={() => {
-              void confirmDialog('Delete this project? Its tasks are kept and detached.').then(
-                (ok) => {
-                  if (ok) {
-                    deleteProject.mutate({ id: project.id });
-                    setSheet(null);
-                    goBack();
-                  }
-                },
-              );
+              void confirmDialog(t.projectDetail.confirmDeleteProject).then((ok) => {
+                if (ok) {
+                  deleteProject.mutate({ id: project.id });
+                  setSheet(null);
+                  goBack();
+                }
+              });
             }}
           >
-            Delete project
+            {t.projectDetail.deleteProject}
           </button>
         </Sheet>
       )}
