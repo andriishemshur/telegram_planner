@@ -12,6 +12,9 @@
       "migrations_dir": "migrations"
     }
   ],
+  "r2_buckets": [
+    { "binding": "BACKUPS", "bucket_name": "planner-backups" }
+  ],
   "assets": {
     "directory": "./web/dist",
     "binding": "ASSETS",
@@ -20,8 +23,12 @@
   "observability": {
     "enabled": true
   },
-  "triggers": { "crons": ["*/15 * * * *"] },
-  "vars": { "APP_URL": "https://planner.telegram-planner.workers.dev" },
+  "triggers": { "crons": ["*/15 * * * *", "0 4 * * 1"] },
+  "vars": {
+    "APP_URL": "https://planner.telegram-planner.workers.dev",
+    "CF_ACCOUNT_ID": "798b362229e56462ac54b192682d3177",
+    "D1_DATABASE_ID": "f349861b-11f8-47b0-b4ec-df2e694c1b2a"
+  },
   "env": {
     "dev": {
       "name": "planner-dev",
