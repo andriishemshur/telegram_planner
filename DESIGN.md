@@ -38,9 +38,9 @@ dark themes free.
 | `ink-2` | 72% fg → bg | Secondary text, icon fills, links |
 | `hint` | 45% fg → bg | Tertiary text, placeholders, inactive tabs |
 | `ink-4` | 26% fg → bg | Medium priority dot, decorative marks |
-| `line` | 12% fg → bg (24% under a dark theme) | Borders, dividers, rules — now on every card, row, sheet and the segmented track |
-| `surface` | 6% fg → bg (14% under a dark theme) | Inputs, chips, skeletons, secondary buttons |
-| `card` | = `bg` (5% fg → bg under a dark theme) | Cards and sheets — lifted a step off the page in dark so it isn't black-on-black |
+| `line` | 12% fg → bg (`26%` white overlay under a dark theme) | Borders, dividers, rules — now on every card, row, sheet and the segmented track |
+| `surface` | 6% fg → bg (`13%` white overlay under a dark theme) | Inputs, chips, skeletons, secondary buttons, progress track |
+| `card` | = `bg` | Cards and sheets — kept equal to `bg`; structure comes from the `line` hairline, not a fill, so an open sheet never shows the list through a translucent panel |
 | `accent` / `accent-fg` | = `fg` / `bg` | Primary buttons — ink on paper, inverted |
 | `urgent` | = `fg` | Reserved single "shout" token (see below) |
 
@@ -54,10 +54,12 @@ and the "fallback" then overrides the real ramp on every device (this was a late
 until the 2026-08-27 dark-theme pass).
 
 **Dark themes get a wider ramp.** `initTelegram()` writes `data-theme` from
-`tg.colorScheme`; under `:root[data-theme='dark']` the mix percentages roughly double
-and `card` lifts off `bg`. Telegram's dark themes are frequently near-pure-black, where
-a 6–12% mix from that background is invisible and `card = bg` leaves every surface an
-unbounded black field. Light themes are unchanged.
+`tg.colorScheme`; under `:root[data-theme='dark']`, `line`/`surface` become fixed white
+overlays (`rgb(255 255 255 / …)`, not `color-mix` — robust on any WebView) at roughly
+double the light-theme weight. Telegram's dark themes are frequently near-pure-black and
+several send `secondary_bg_color == bg_color`, so the old ramp made rules and the
+progress-bar track vanish. Structure is carried by the `line` hairline on every card /
+row / sheet / segmented track, not by lifting `card`. Light themes are unchanged.
 
 **Reintroducing colour**, if overdue ever needs to genuinely shout: change
 `--color-urgent` in [web/src/styles.css](web/src/styles.css) to a red and apply it in

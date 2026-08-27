@@ -37,45 +37,44 @@
   --color-danger: var(--color-ink-2);
 }
 
-/* color-mix is widely supported in modern WebViews; this keeps the app usable
-   anywhere it is not, instead of collapsing every token to transparent.
-
-   It must be plain `:root` rather than `@theme` — Tailwind hoists a nested
-   `@theme` out of its `@supports` wrapper, which made these fallbacks
-   unconditional and silently override the real ramp on every device. A plain
-   `:root` outside `@layer` wins only where the `@supports not` actually
-   matches. */
+/* Fallback for WebViews without `color-mix`. Must be a plain `:root`, not a
+   nested `@theme` — Tailwind hoists nested `@theme` out of its `@supports`
+   wrapper, which made this unconditional and silently overrode the real ramp
+   on every device (a latent bug until 2026-08-27). Structural greys use
+   translucent overlays so they contrast against the page whatever exact
+   colour Telegram sends — the previous `--tg-theme-secondary-bg-color` was
+   often *equal* to the background in dark themes, making rules and the
+   progress-bar track vanish. */
 @supports not (color: color-mix(in oklab, black 50%, white)) {
   :root {
     --color-ink-2: var(--tg-theme-text-color, #333333);
     --color-hint: var(--tg-theme-hint-color, #8a8a8e);
     --color-ink-4: var(--tg-theme-hint-color, #b0b0b4);
-    --color-line: var(--tg-theme-secondary-bg-color, #e6e6ea);
-    --color-surface: var(--tg-theme-secondary-bg-color, #f2f2f7);
+    --color-line: rgb(0 0 0 / 0.14);
+    --color-surface: rgb(0 0 0 / 0.055);
   }
 }
 
 /* ---------------------------------------------------------------------------
-   Dark themes need a wider ramp than a mix from near-black provides.
+   Dark themes need more separation than a mix from near-black provides.
 
-   Telegram's dark themes frequently hand us a near-pure-black background. The
-   ramp above then derives `line` at 12% and `surface` at 6% of that — both
-   nearly invisible — and `card = bg` leaves every card and sheet as an
-   unbounded black field with nothing to separate it from the page. Under a
-   dark theme we widen the greys and lift `card` one step off the page, so
-   structure reads through a faint fill *and* a visible hairline. `data-theme`
-   is set from `tg.colorScheme` in lib/telegram.ts; it defaults to light, which
-   is unchanged.
+   Telegram's dark themes are frequently near-pure-black, and several send a
+   `secondary_bg_color` identical to `bg_color`. The base ramp then derives
+   `line`/`surface` at 12%/6% of black — invisible — and `card = bg` leaves
+   every card and sheet an unbounded black field.
+
+   Rather than lift `card` (a translucent card would show the list through an
+   open sheet), structure is carried entirely by a hairline `--color-line` on
+   every card, row, sheet and the segmented track — see the components. Here we
+   just widen the greys. Overlays (`rgb(255 255 255 / …)`) rather than
+   `color-mix`, so this holds up on any WebView regardless of `color-mix` /
+   `oklab` support. `data-theme` is written from `tg.colorScheme` in
+   lib/telegram.ts; light themes are unchanged.
    --------------------------------------------------------------------------- */
-@supports (color: color-mix(in oklab, black 50%, white)) {
-  :root[data-theme='dark'] {
-    --color-ink-2: color-mix(in oklab, var(--color-fg) 80%, var(--color-bg));
-    --color-hint: color-mix(in oklab, var(--color-fg) 54%, var(--color-bg));
-    --color-ink-4: color-mix(in oklab, var(--color-fg) 34%, var(--color-bg));
-    --color-line: color-mix(in oklab, var(--color-fg) 24%, var(--color-bg));
-    --color-surface: color-mix(in oklab, var(--color-fg) 14%, var(--color-bg));
-    --color-card: color-mix(in oklab, var(--color-fg) 5%, var(--color-bg));
-  }
+:root[data-theme='dark'] {
+  --color-line: rgb(255 255 255 / 0.26);
+  --color-surface: rgb(255 255 255 / 0.13);
+  --color-ink-4: rgb(255 255 255 / 0.42);
 }
 
 html,
