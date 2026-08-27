@@ -380,7 +380,7 @@ recorded here for completeness, not filed under a wave that didn't predict it.
 
 Unglamorous, but this is what keeps a personal tool alive for years.
 
-### 4.1 Automated backups ⭐
+### 4.1 Automated backups ⭐ ✅ *shipped 2026-08-27*
 
 Right now backups depend on you remembering a weekly command. Add a **weekly cron** that
 runs `d1 export` and pushes it somewhere durable (R2 has a free tier, or email it to
@@ -389,6 +389,24 @@ yourself). An export you never take is not a backup.
 written: data is encrypted, so a backup that's actually taken regularly is the only
 thing standing between "fine" and "gone," alongside the key backup already done
 (see README's Data protection section).
+
+**Shipped**, and it came in on estimate. What was actually built:
+
+- A second cron (`0 4 * * 1`, Mon 04:00 UTC) beside the existing `*/15`; `scheduled()`
+  routes on `controller.cron`. New code is `src/cron/backup.ts`, covered by
+  `test/backup.test.ts` (export/poll/store, not-configured no-op, token-rejected alert,
+  retention pruning).
+- The Worker can't run the `wrangler` CLI, so it drives the **D1 REST export API**
+  (poll until `status: complete`), downloads the signed URL, and streams the dump into
+  an **R2 bucket** (`planner-backups`) keyed by date.
+- **Retention:** prune past 90 days, always keep the 8 most recent. Age comes from the
+  date in the object key, not R2 metadata, so a re-copied file can't escape it.
+- On any failure it logs *and* sends a Telegram message to `OWNER_TELEGRAM_ID` — a first
+  slice of 4.2.
+- The dump is still ciphertext; it's only useful with `ENCRYPTION_KEY`. Same caveat as
+  every backup of this app.
+- One-time setup (bucket + `CF_API_TOKEN` secret) is in the README runbook. Not yet
+  deployed — needs those two steps run against production first.
 
 ### 4.2 Error visibility
 
@@ -448,11 +466,10 @@ sprint: the custom date picker (§2.2). Icons (2.1), date picker (2.2),
 dark-theme contrast (2.3), plus the settings screen (Tier 1) so the app is
 self-sufficient.
 
-**Sprint 4 — "make it safe and quick to capture" (2–3 days). ← next, if picking
-proactively.** Automated backups (4.1) is the strongest candidate in this sprint now --
-it's the one remaining item that's pure downside protection with nobody asking for it
-yet, which is exactly the kind of thing worth doing before it's needed. Undo (Tier 1),
-natural-language dates (Tier 1), and error alerts (4.2) round it out.
+**Sprint 4 — "make it safe and quick to capture" (2–3 days). ← in progress.** Automated
+backups (4.1) ✅ shipped 2026-08-27 (deploy still needs its one-time bucket + token
+setup). Remaining: Undo (Tier 1), natural-language dates (Tier 1), and the rest of error
+alerts (4.2) — the backup job's failure-notify is a first slice of it.
 
 **Then: live with it for a few weeks.** After that, what to build next won't be a
 guess — the friction you actually hit will name the feature. Areas, subtasks, and
@@ -469,5 +486,6 @@ so many that the tool stops being used. Sprint 1, Sprint 2, and Sprint 3 are the
 I'd call unambiguously worth doing — the data proved Sprint 1, real users' friction
 proved Sprint 2, and the client's own request proved Sprint 3. Everything after should
 be pulled by more of that same kind of evidence, not pushed by a roadmap. Backups
-(§4.1) are the one exception worth doing without waiting for evidence — you don't get
-a friction signal for a backup you needed until it's too late to matter.
+(§4.1) were the one exception worth doing without waiting for evidence — you don't get
+a friction signal for a backup you needed until it's too late to matter — and they're
+now done.

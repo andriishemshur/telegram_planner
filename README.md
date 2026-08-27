@@ -55,17 +55,60 @@ That's it — builds the app and ships it. The bot and app update within seconds
    npx tsx scripts/setup-telegram.ts
    ```
 
-### Back up your data (do this weekly — set a calendar reminder)
+### Backups (automatic — nothing to remember)
+
+Every **Monday at 04:00 UTC** the Worker exports the whole database and copies it
+into the `planner-backups` R2 bucket, keyed by date
+(`backups/<db-id>/2026-08-31T0400Z.sql`). Backups older than 90 days are pruned,
+but the 8 most recent are always kept. If a run fails you get a Telegram message
+(see `OWNER_TELEGRAM_ID` below).
+
+The dump contains task/note content **as ciphertext** — it is only useful next to
+the encryption key (see **Data protection** below). Keep backing that key up too.
+
+**One-time setup** (already done in production; needed again only on a fresh account):
 
 ```
-npx wrangler d1 export planner-db-eu --remote --output backup-$(date +%F).sql
+# 1. Create the bucket
+npx wrangler r2 bucket create planner-backups
+
+# 2. An API token the Worker uses to call the export API — needs "D1: Edit"
+#    on this account. Create at dash.cloudflare.com → My Profile → API Tokens,
+#    then:
+npx wrangler secret put CF_API_TOKEN
+
+# 3. (optional) where failure alerts go — your own Telegram numeric id
+npx wrangler secret put OWNER_TELEGRAM_ID
+
+npm run deploy
 ```
 
-This writes a file like `backup-2026-08-25.sql` into the project folder — your whole
-planner in one file, task/note content already encrypted (see **Data protection**
-below — you also need the encryption key to make this backup useful, not just this
-file). Keep a few recent ones somewhere safe (iCloud, external drive).
-To restore onto a fresh database: `npx wrangler d1 execute planner-db-eu --remote --file <backup file>`.
+`CF_ACCOUNT_ID` and `D1_DATABASE_ID` are already in `wrangler.jsonc` (they're not
+secret). Trigger a run by hand to check it works:
+
+```
+npx wrangler deploy   # if not already deployed
+# then, from the dash: Workers → planner → Settings → Triggers → run the
+# "0 4 * * 1" cron; or just wait for Monday and check the bucket:
+npx wrangler r2 object get planner-backups/backups/ --local=false 2>/dev/null || \
+  npx wrangler r2 bucket list
+```
+
+**Download the newest backup:**
+
+```
+KEY=$(npx wrangler r2 object list planner-backups --prefix backups/ | tail -1)
+npx wrangler r2 object get "planner-backups/$KEY" --file restore.sql
+```
+
+**Restore onto a fresh database:**
+`npx wrangler d1 execute planner-db-eu --remote --file restore.sql`
+(if the import hits a foreign-key error, reorder the INSERTs by dependency —
+users → projects → tasks → inbox_items → processed_updates — see the note in
+`DECISIONS.md`).
+
+You can still take an ad-hoc local copy any time:
+`npx wrangler d1 export planner-db-eu --remote --output backup-$(date +%F).sql`
 
 ### Data protection
 

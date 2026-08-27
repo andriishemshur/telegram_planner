@@ -3,6 +3,7 @@ import { createDb } from './db/client';
 import { processedUpdates } from './db/schema';
 import { makeBot } from './bot/index';
 import { runReminders } from './cron/reminders';
+import { runBackup } from './cron/backup';
 import { importEncryptionKey } from './lib/crypto';
 import { authMiddleware, type AuthVars } from './auth/middleware';
 import { meRoutes } from './api/me';
@@ -19,7 +20,17 @@ export type Env = {
   APP_URL?: string;
   /** Base64 AES-256 key. Encrypts task/inbox/project text at rest — see src/lib/crypto.ts. */
   ENCRYPTION_KEY?: string;
+  /** Weekly off-site backup — see src/cron/backup.ts. All four are needed together. */
+  BACKUPS?: R2Bucket;
+  CF_API_TOKEN?: string;
+  CF_ACCOUNT_ID?: string;
+  D1_DATABASE_ID?: string;
+  /** Telegram chat id to alert when a cron job fails. Optional. */
+  OWNER_TELEGRAM_ID?: string;
 };
+
+/** Monday 04:00 UTC — the weekly backup slot, kept in sync with wrangler.jsonc. */
+const BACKUP_CRON = '0 4 * * 1';
 
 const VERSION = '1.0.0';
 
@@ -124,7 +135,7 @@ app.onError((err, c) => {
 
 export default {
   fetch: app.fetch,
-  scheduled(_controller, env, ctx) {
-    ctx.waitUntil(runReminders(env));
+  scheduled(controller, env, ctx) {
+    ctx.waitUntil(controller.cron === BACKUP_CRON ? runBackup(env) : runReminders(env));
   },
 } satisfies ExportedHandler<Env>;
