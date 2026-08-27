@@ -59,6 +59,8 @@ export const patchMeSchema = z
     reminderHour: z.number().int().min(0).max(23).optional(),
     // null restores the default layout
     homeLayout: homeLayoutSchema.nullable().optional(),
+    // null restores auto-detection from the Telegram language
+    locale: z.enum(['en', 'ru', 'uk']).nullable().optional(),
   })
   .strict();
 

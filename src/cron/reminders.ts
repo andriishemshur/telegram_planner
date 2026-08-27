@@ -4,6 +4,9 @@ import { processedUpdates, users } from '../db/schema';
 import { scopedDb, type TaskRow } from '../db/scoped';
 import { importEncryptionKey } from '../lib/crypto';
 import { todayInTz } from '../lib/dates';
+import { resolveLocale } from '../../shared/i18n';
+import { bt, type BotStrings } from '../i18n/bot';
+import { formatTaskSections } from '../bot/digest';
 import type { Env } from '../index';
 
 function hourInTz(tz: string, now: Date): number {
@@ -12,15 +15,9 @@ function hourInTz(tz: string, now: Date): number {
   );
 }
 
-function digestText(overdue: TaskRow[], dueToday: TaskRow[]): string {
-  const parts: string[] = ['🌅 Your day:'];
-  if (overdue.length > 0) {
-    parts.push(`\n🔴 Overdue:\n${overdue.map((t) => `• ${t.title} (${t.dueDate})`).join('\n')}`);
-  }
-  if (dueToday.length > 0) {
-    parts.push(`\n📅 Due today:\n${dueToday.map((t) => `• ${t.title}`).join('\n')}`);
-  }
-  return parts.join('\n');
+function digestText(t: BotStrings, overdue: TaskRow[], dueToday: TaskRow[]): string {
+  const body = formatTaskSections(t, overdue, dueToday, 15);
+  return body ? `${t.digestHeading}\n\n${body}` : t.digestHeading;
 }
 
 /**
@@ -58,14 +55,15 @@ export async function runReminders(env: Env, now: Date = new Date()): Promise<vo
       // A daily "you have 0 tasks" is how a user mutes a bot — send nothing
       if (overdue.length === 0 && dueToday.length === 0) continue;
 
+      const t = bt(resolveLocale(user.locale, user.languageCode));
       const res = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendMessage`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           chat_id: user.telegramId,
-          text: digestText(overdue, dueToday),
+          text: digestText(t, overdue, dueToday),
           reply_markup: env.APP_URL
-            ? { inline_keyboard: [[{ text: '📋 Open Planner', web_app: { url: env.APP_URL } }]] }
+            ? { inline_keyboard: [[{ text: t.openPlanner, web_app: { url: env.APP_URL } }]] }
             : undefined,
         }),
       });

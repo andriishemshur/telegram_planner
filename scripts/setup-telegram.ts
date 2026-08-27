@@ -5,10 +5,12 @@
  *     npx tsx scripts/setup-telegram.ts
  *
  * Sets the webhook (with secret token + allowed_updates), the persistent
- * chat menu button, and the command list — then prints getWebhookInfo so
- * failures are visible immediately.
+ * chat menu button, and — per language — the command list and the two profile
+ * descriptions. Then prints getWebhookInfo so failures are visible immediately.
  */
-import { COMMAND_LIST } from '../src/bot/commands';
+import { LOCALES, LOCALE_NAMES } from '../shared/i18n';
+import { commandList } from '../src/bot/commands';
+import { bt } from '../src/i18n/bot';
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
@@ -41,7 +43,22 @@ await api('setChatMenuButton', {
   menu_button: { type: 'web_app', text: 'Open Planner', web_app: { url: appUrl } },
 });
 
-await api('setMyCommands', { commands: COMMAND_LIST });
+// Per language: commands + both profile texts. The default (no language_code)
+// is English and covers every language we don't translate; `ru`/`uk` override
+// it for those. Telegram trims short_description to 120 chars and description
+// to 512 — keep the catalogue within that.
+for (const locale of LOCALES) {
+  const t = bt(locale);
+  const language_code = locale === 'en' ? undefined : locale;
+  const scope = language_code ? ` (${LOCALE_NAMES[locale]})` : '';
+
+  await api('setMyCommands', { commands: commandList(locale), language_code });
+  console.log(`  ↳ commands${scope}`);
+
+  await api('setMyShortDescription', { short_description: t.botShortDescription, language_code });
+  await api('setMyDescription', { description: t.botDescription, language_code });
+  console.log(`  ↳ descriptions${scope}`);
+}
 
 const info = (await api('getWebhookInfo', {})) as Record<string, unknown>;
 console.log('\ngetWebhookInfo:');

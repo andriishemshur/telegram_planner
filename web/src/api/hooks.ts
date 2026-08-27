@@ -15,10 +15,12 @@ import type {
   ApiTask,
   InboxType,
 } from '@shared/types';
+import type { Locale } from '@shared/i18n';
 import { DEFAULT_HOME_LAYOUT } from '@shared/home';
 import { api, ApiRequestError } from './client';
 import { haptics } from '../lib/telegram';
 import { toast } from '../components/Toast';
+import { useT } from '../i18n';
 
 /**
  * The server now sends a specific, actionable reason for 4xx failures
@@ -78,6 +80,7 @@ export type MePatch = Partial<{
   remindersEnabled: boolean;
   reminderHour: number;
   homeLayout: HomeSectionId[] | null;
+  locale: Locale | null;
 }>;
 
 /**
@@ -86,19 +89,33 @@ export type MePatch = Partial<{
  */
 export function usePatchMe() {
   const qc = useQueryClient();
+  const t = useT();
   return useMutation({
     mutationFn: (patch: MePatch) => api<{ user: ApiMe['user'] }>('/api/me', { method: 'PATCH', body: patch }),
     onMutate: async (patch) => {
       await qc.cancelQueries({ queryKey: ['me'] });
       const prev = qc.getQueryData<ApiMe>(['me']);
-      if (prev) qc.setQueryData(['me'], { ...prev, user: { ...prev.user, ...patch } });
+      if (prev) {
+        // Picking a concrete language should switch the UI immediately, not
+        // after the refetch — resolvedLocale drives i18n, and for an explicit
+        // choice it just is that choice. (Back to "auto" needs the server.)
+        const resolved = patch.locale ?? undefined;
+        qc.setQueryData(['me'], {
+          ...prev,
+          user: {
+            ...prev.user,
+            ...patch,
+            ...(resolved ? { resolvedLocale: resolved } : {}),
+          },
+        });
+      }
       haptics.tap();
       return { prev };
     },
     onError: (err, _v, ctx) => {
       if (ctx?.prev) qc.setQueryData(['me'], ctx.prev);
       haptics.error();
-      toast(friendlyMessage(err, "Couldn't save that setting"));
+      toast(friendlyMessage(err, t.errors.saveSetting));
     },
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ['me'] });
@@ -271,6 +288,7 @@ export type TaskPatch = Partial<{
 }>;
 
 export function usePatchTask() {
+  const t = useT();
   return useOptimistic<{ id: string; patch: TaskPatch }>({
     mutationFn: ({ id, patch }) => api(`/api/tasks/${id}`, { method: 'PATCH', body: patch }),
     patch: ({ id, patch }, qc) => {
@@ -294,13 +312,14 @@ export function usePatchTask() {
       patchHome(qc, apply);
     },
     invalidate: [['tasks'], ['project'], ['projects'], ['me'], ['home']],
-    errorText: "Couldn't save the change",
+    errorText: t.errors.saveChange,
     haptic: 'tap',
   });
 }
 
 export function useCreateTask(onDone?: () => void) {
   const qc = useQueryClient();
+  const t = useT();
   return useMutation({
     mutationFn: (body: TaskPatch & { title: string }) =>
       api<{ task: ApiTask }>('/api/tasks', { method: 'POST', body }),
@@ -313,12 +332,13 @@ export function useCreateTask(onDone?: () => void) {
     },
     onError: (err) => {
       haptics.error();
-      toast(friendlyMessage(err, "Couldn't create the task"));
+      toast(friendlyMessage(err, t.errors.createTask));
     },
   });
 }
 
 export function useDeleteTask() {
+  const t = useT();
   return useOptimistic<{ id: string }>({
     mutationFn: ({ id }) => api(`/api/tasks/${id}`, { method: 'DELETE' }),
     patch: ({ id }, qc) => {
@@ -329,13 +349,14 @@ export function useDeleteTask() {
       removeFromHome(qc, id);
     },
     invalidate: [['tasks'], ['project'], ['projects'], ['me'], ['home']],
-    errorText: "Couldn't delete the task",
+    errorText: t.errors.deleteTask,
   });
 }
 
 // ---- inbox mutations -------------------------------------------------------
 
 export function usePatchInbox() {
+  const t = useT();
   return useOptimistic<{ id: string; patch: { title?: string; body?: string | null; type?: InboxType } }>({
     mutationFn: ({ id, patch }) => api(`/api/inbox/${id}`, { method: 'PATCH', body: patch }),
     patch: ({ id, patch }, qc) => {
@@ -344,18 +365,19 @@ export function usePatchInbox() {
       );
     },
     invalidate: [['inbox']],
-    errorText: "Couldn't update the item",
+    errorText: t.errors.updateItem,
   });
 }
 
 export function useDeleteInbox() {
+  const t = useT();
   return useOptimistic<{ id: string }>({
     mutationFn: ({ id }) => api(`/api/inbox/${id}`, { method: 'DELETE' }),
     patch: ({ id }, qc) => {
       patchList<ApiInboxItem>(qc, 'inbox', (items) => items.filter((i) => i.id !== id));
     },
     invalidate: [['inbox'], ['me']],
-    errorText: "Couldn't delete the item",
+    errorText: t.errors.deleteItem,
   });
 }
 
@@ -373,6 +395,7 @@ export type ConvertBody =
 
 export function useConvertInbox(onDone?: () => void) {
   const qc = useQueryClient();
+  const t = useT();
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: ConvertBody }) =>
       api(`/api/inbox/${id}/convert`, { method: 'POST', body }),
@@ -385,13 +408,14 @@ export function useConvertInbox(onDone?: () => void) {
     },
     onError: (err) => {
       haptics.error();
-      toast(friendlyMessage(err, "Couldn't convert the item"));
+      toast(friendlyMessage(err, t.errors.convertItem));
     },
   });
 }
 
 export function useCreateInbox(onDone?: () => void) {
   const qc = useQueryClient();
+  const t = useT();
   return useMutation({
     mutationFn: (body: { title: string; body?: string | null }) =>
       api('/api/inbox', { method: 'POST', body }),
@@ -403,7 +427,7 @@ export function useCreateInbox(onDone?: () => void) {
     },
     onError: (err) => {
       haptics.error();
-      toast(friendlyMessage(err, "Couldn't add the item"));
+      toast(friendlyMessage(err, t.errors.addItem));
     },
   });
 }
@@ -420,6 +444,7 @@ export type ProjectPatch = Partial<{
 
 export function useCreateProject(onDone?: () => void) {
   const qc = useQueryClient();
+  const t = useT();
   return useMutation({
     mutationFn: (body: ProjectPatch & { title: string }) =>
       api<{ project: ApiProject }>('/api/projects', { method: 'POST', body }),
@@ -431,12 +456,13 @@ export function useCreateProject(onDone?: () => void) {
     },
     onError: (err) => {
       haptics.error();
-      toast(friendlyMessage(err, "Couldn't create the project"));
+      toast(friendlyMessage(err, t.errors.createProject));
     },
   });
 }
 
 export function usePatchProject() {
+  const t = useT();
   return useOptimistic<{ id: string; patch: ProjectPatch }>({
     mutationFn: ({ id, patch }) => api(`/api/projects/${id}`, { method: 'PATCH', body: patch }),
     patch: ({ id, patch }, qc) => {
@@ -449,17 +475,18 @@ export function usePatchProject() {
       }
     },
     invalidate: [['projects'], ['project'], ['me']],
-    errorText: "Couldn't save the project",
+    errorText: t.errors.saveProject,
   });
 }
 
 export function useDeleteProject() {
+  const t = useT();
   return useOptimistic<{ id: string }>({
     mutationFn: ({ id }) => api(`/api/projects/${id}`, { method: 'DELETE' }),
     patch: ({ id }, qc) => {
       patchList<ProjectWithProgress>(qc, 'projects', (items) => items.filter((p) => p.id !== id));
     },
     invalidate: [['projects'], ['tasks'], ['me'], ['home']],
-    errorText: "Couldn't delete the project",
+    errorText: t.errors.deleteProject,
   });
 }

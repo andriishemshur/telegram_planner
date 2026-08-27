@@ -13,6 +13,7 @@ import type {
   TaskStatus,
 } from '../../shared/types';
 import { homeLayoutSchema } from '../../shared/schemas';
+import { isLocale, resolveLocale } from '../../shared/i18n';
 import { toIso } from './dates';
 
 /**
@@ -41,6 +42,8 @@ export function userToApi(u: UserRow): ApiUser {
     remindersEnabled: u.remindersEnabled,
     reminderHour: u.reminderHour,
     homeLayout: parseHomeLayout(u.homeLayout),
+    locale: isLocale(u.locale) ? u.locale : null,
+    resolvedLocale: resolveLocale(u.locale, u.languageCode),
     createdAt: toIso(u.createdAt),
   };
 }

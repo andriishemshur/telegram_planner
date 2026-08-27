@@ -14,6 +14,7 @@ import { ProjectsTab } from './features/projects/ProjectsTab';
 import { ProjectDetail } from './features/projects/ProjectDetail';
 import { SettingsTab } from './features/settings/SettingsTab';
 import { cacheScopeId, insideTelegram, haptics } from './lib/telegram';
+import { I18nProvider, guessLocale, stringsFor, useT } from './i18n';
 
 const CACHE_MAX_AGE = 24 * 60 * 60 * 1000;
 
@@ -56,12 +57,13 @@ const persistOptions = {
 
 function TabBar() {
   const me = useMe();
+  const t = useT();
   const inboxNew = me.data?.counts.inboxNew ?? 0;
   const tabs: Array<{ to: string; icon: IconName; label: string; badge: number }> = [
-    { to: '/home', icon: 'home', label: 'Home', badge: 0 },
-    { to: '/inbox', icon: 'inbox', label: 'Inbox', badge: inboxNew },
-    { to: '/tasks', icon: 'check', label: 'Tasks', badge: 0 },
-    { to: '/projects', icon: 'folder', label: 'Projects', badge: 0 },
+    { to: '/home', icon: 'home', label: t.tabs.home, badge: 0 },
+    { to: '/inbox', icon: 'inbox', label: t.tabs.inbox, badge: inboxNew },
+    { to: '/tasks', icon: 'check', label: t.tabs.tasks, badge: 0 },
+    { to: '/projects', icon: 'folder', label: t.tabs.projects, badge: 0 },
   ];
   return (
     <nav
@@ -94,11 +96,15 @@ function TabBar() {
   );
 }
 
+// Pre-auth screens render outside the query provider, so they can't use the
+// context hook — a best-effort guess from the Telegram/browser language.
+const preAuth = stringsFor(guessLocale());
+
 function SessionExpired() {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 px-8 text-center">
       <Icon name="alert" size={32} className="text-ink-4" />
-      <p className="text-sm text-hint">Session expired — close and reopen the app.</p>
+      <p className="text-sm text-hint">{preAuth.shell.sessionExpired}</p>
     </div>
   );
 }
@@ -107,10 +113,8 @@ function NotInTelegram() {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 px-8 text-center">
       <Icon name="check" size={40} className="text-ink-4" />
-      <h1 className="text-lg font-semibold">Planner</h1>
-      <p className="text-sm text-hint">
-        This app lives inside Telegram. Open it from your planner bot's menu button.
-      </p>
+      <h1 className="text-lg font-semibold">{preAuth.shell.plannerTitle}</h1>
+      <p className="text-sm text-hint">{preAuth.shell.notInTelegram}</p>
     </div>
   );
 }
@@ -156,7 +160,9 @@ export function App() {
 
   return (
     <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
-      <Shell />
+      <I18nProvider>
+        <Shell />
+      </I18nProvider>
     </PersistQueryClientProvider>
   );
 }

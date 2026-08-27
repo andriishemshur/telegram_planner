@@ -1,4 +1,8 @@
 import type { ApiTask } from '@shared/types';
+import type { Locale } from '@shared/i18n';
+import { formatShortDate } from '../i18n';
+import { useT } from '../i18n';
+import type { Strings } from '../i18n/types';
 
 export function Segmented<T extends string>(props: {
   options: Array<{ value: T; label: string }>;
@@ -35,9 +39,10 @@ export const priorityDot: Record<ApiTask['priority'], string> = {
 };
 
 export function DueChip({ dueDate, today }: { dueDate: string | null; today: string }) {
+  const t = useT();
   if (!dueDate) return null;
   const overdue = dueDate < today;
-  const label = dueDate === today ? 'Today' : dueDate;
+  const label = dueDate === today ? t.dueChip.today : dueDate;
   // Overdue inverts to solid ink — in a grayscale palette the loudest available
   // signal is maximum contrast, not a hue.
   return (
@@ -55,14 +60,14 @@ export function todayStr(): string {
   return new Intl.DateTimeFormat('en-CA').format(new Date());
 }
 
-export function relativeTime(iso: string): string {
+export function relativeTime(iso: string, t: Strings, locale: Locale): string {
   const diff = Date.now() - new Date(iso).getTime();
   const mins = Math.floor(diff / 60_000);
-  if (mins < 1) return 'now';
-  if (mins < 60) return `${mins}m`;
+  if (mins < 1) return t.time.now;
+  if (mins < 60) return t.time.minutes(mins);
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h`;
+  if (hours < 24) return t.time.hours(hours);
   const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}d`;
-  return new Date(iso).toLocaleDateString();
+  if (days < 7) return t.time.days(days);
+  return formatShortDate(iso, locale);
 }

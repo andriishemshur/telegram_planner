@@ -21,12 +21,5 @@ export const DEFAULT_HOME_LAYOUT: HomeSectionId[] = [
 /** Every section, for building the settings list (including ones turned off). */
 export const ALL_HOME_SECTIONS: HomeSectionId[] = [...DEFAULT_HOME_LAYOUT];
 
-export const HOME_SECTION_LABELS: Record<HomeSectionId, { title: string; hint: string }> = {
-  overdue: { title: 'Overdue', hint: 'Past its due date' },
-  dueToday: { title: 'Due today', hint: 'What you committed to today' },
-  quickWins: { title: 'Quick wins', hint: 'Flagged as 10–15 minutes' },
-  highPriority: { title: 'High priority', hint: 'Marked high, whatever the date' },
-  noDate: { title: 'No date', hint: 'Open work with no due date' },
-  projects: { title: 'Active projects', hint: 'With progress bars' },
-  inbox: { title: 'Inbox nudge', hint: 'A reminder of uncaptured items' },
-};
+// Section titles/hints are localised in the Mini App's i18n catalogue
+// (`web/src/i18n/*` → `t.sections[id]`), keyed by these same ids.

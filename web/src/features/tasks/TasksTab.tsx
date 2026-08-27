@@ -18,19 +18,16 @@ import {
 } from '../../components/States';
 import { Segmented } from '../../components/Chips';
 import { confirmDialog } from '../../lib/telegram';
+import { useT } from '../../i18n';
 import { TaskRow } from './TaskRow';
 import { TaskSheet, type TaskFormValue } from './TaskSheet';
 
-const GROUPS: Array<{ status: ApiTask['status']; label: string }> = [
-  { status: 'todo', label: 'To do' },
-  { status: 'in_progress', label: 'In progress' },
-  { status: 'blocked', label: 'Blocked' },
-  { status: 'done', label: 'Done' },
-];
+const GROUP_STATUSES: ApiTask['status'][] = ['todo', 'in_progress', 'blocked', 'done'];
 
 type DueFilter = 'all' | 'today' | 'overdue' | 'week';
 
 export function TasksTab() {
+  const t = useT();
   const [due, setDue] = useState<DueFilter>('all');
   const [projectId, setProjectId] = useState('');
   const [q, setQ] = useState('');
@@ -60,8 +57,12 @@ export function TasksTab() {
 
   const grouped = useMemo(() => {
     const items = tasks.data?.items ?? [];
-    return GROUPS.map((g) => ({ ...g, items: items.filter((t) => t.status === g.status) }));
-  }, [tasks.data]);
+    return GROUP_STATUSES.map((status) => ({
+      status,
+      label: t.tasks.group[status],
+      items: items.filter((task) => task.status === status),
+    }));
+  }, [tasks.data, t]);
 
   const submit = (v: TaskFormValue) => {
     const body = {
@@ -86,7 +87,7 @@ export function TasksTab() {
         <div className="flex items-center gap-2">
           <input
             className="min-w-0 flex-1 rounded-lg bg-surface px-3 py-2 text-sm outline-none placeholder:text-hint"
-            placeholder="Search tasks…"
+            placeholder={t.tasks.searchPlaceholder}
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
@@ -95,17 +96,17 @@ export function TasksTab() {
             onClick={() => setSheet({ mode: 'create' })}
             className="shrink-0 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-fg"
           >
-            + Task
+            {t.tasks.addTask}
           </button>
         </div>
         <Segmented
           value={due}
           onChange={setDue}
           options={[
-            { value: 'all', label: 'All' },
-            { value: 'today', label: 'Today' },
-            { value: 'overdue', label: 'Overdue' },
-            { value: 'week', label: 'Week' },
+            { value: 'all', label: t.tasks.filter.all },
+            { value: 'today', label: t.tasks.filter.today },
+            { value: 'overdue', label: t.tasks.filter.overdue },
+            { value: 'week', label: t.tasks.filter.week },
           ]}
         />
         {(projects.data?.items.length ?? 0) > 0 && (
@@ -114,7 +115,7 @@ export function TasksTab() {
             value={projectId}
             onChange={(e) => setProjectId(e.target.value)}
           >
-            <option value="">All projects</option>
+            <option value="">{t.tasks.allProjects}</option>
             {projects.data!.items.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.title}
@@ -132,7 +133,7 @@ export function TasksTab() {
         ) : listState(tasks) === 'error' ? (
           <ErrorState onRetry={() => void tasks.refetch()} />
         ) : tasks.data!.items.length === 0 ? (
-          <EmptyState text="No tasks match. Capture thoughts via the bot, or add one with + Task." />
+          <EmptyState text={t.tasks.noneMatch} />
         ) : (
           grouped.map((g) => {
             if (g.items.length === 0) return null;
@@ -166,8 +167,8 @@ export function TasksTab() {
 
       {sheet && (
         <TaskSheet
-          title={sheet.mode === 'edit' ? 'Edit task' : 'New task'}
-          submitText={sheet.mode === 'edit' ? 'Save' : 'Add task'}
+          title={sheet.mode === 'edit' ? t.home.editTask : t.tasks.newTask}
+          submitText={sheet.mode === 'edit' ? t.common.save : t.tasks.addTaskSubmit}
           showStatus={sheet.mode === 'edit'}
           busy={createTask.isPending}
           initial={
@@ -194,7 +195,7 @@ export function TasksTab() {
             type="button"
             className="rounded-lg bg-fg px-4 py-2 text-xs font-semibold text-bg shadow-lg"
             onClick={() => {
-              void confirmDialog('Delete this task?').then((ok) => {
+              void confirmDialog(t.tasks.confirmDelete).then((ok) => {
                 if (ok) {
                   deleteTask.mutate({ id: sheet.task.id });
                   setSheet(null);
@@ -202,7 +203,7 @@ export function TasksTab() {
               });
             }}
           >
-            Delete task
+            {t.tasks.deleteTaskPill}
           </button>
         </div>
       )}

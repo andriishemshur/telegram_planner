@@ -1,5 +1,6 @@
 import { useCallback, type ReactNode } from 'react';
 import { hasMainButton, useBackButton, useMainButton } from '../lib/telegram';
+import { useT } from '../i18n';
 
 /**
  * Bottom sheet for create/edit forms. The primary action rides Telegram's
@@ -13,6 +14,7 @@ export function Sheet(props: {
   children: ReactNode;
 }) {
   const { title, onClose, action, children } = props;
+  const t = useT();
   const onBack = useCallback(() => onClose(), [onClose]);
   useBackButton(onBack);
 
@@ -37,7 +39,7 @@ export function Sheet(props: {
     <div className="fixed inset-0 z-40 flex flex-col justify-end">
       <button
         type="button"
-        aria-label="Close"
+        aria-label={t.common.close}
         className="absolute inset-0 bg-black/40"
         onClick={onClose}
       />
@@ -48,7 +50,7 @@ export function Sheet(props: {
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-base font-semibold">{title}</h2>
           <button type="button" onClick={onClose} className="px-2 py-1 text-sm text-hint">
-            Close
+            {t.common.close}
           </button>
         </div>
         {children}

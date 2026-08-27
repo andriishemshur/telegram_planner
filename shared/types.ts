@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import type { Locale } from './i18n';
 import type {
   homeSectionId,
   inboxSource,
@@ -30,6 +31,10 @@ export type ApiUser = {
   reminderHour: number;
   /** null means "use the default layout". */
   homeLayout: HomeSectionId[] | null;
+  /** Explicit UI-language override; null means "auto-detect". */
+  locale: Locale | null;
+  /** What the app should actually render in — override, else auto from Telegram. */
+  resolvedLocale: Locale;
   createdAt: string;
 };
 
