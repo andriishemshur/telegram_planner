@@ -64,16 +64,18 @@
    every card and sheet an unbounded black field.
 
    Rather than lift `card` (a translucent card would show the list through an
-   open sheet), structure is carried entirely by a hairline `--color-line` on
+   open sheet), structure is carried entirely by a `--color-line` border on
    every card, row, sheet and the segmented track — see the components. Here we
    just widen the greys. Overlays (`rgb(255 255 255 / …)`) rather than
    `color-mix`, so this holds up on any WebView regardless of `color-mix` /
    `oklab` support. `data-theme` is written from `tg.colorScheme` in
    lib/telegram.ts; light themes are unchanged.
-   --------------------------------------------------------------------------- */
+
+   `line` is deliberately assertive (≈#6d6d6d on black) — on a phone a true
+   hairline reads as nothing. Dial the alpha here if it's ever too much. */
 :root[data-theme='dark'] {
-  --color-line: rgb(255 255 255 / 0.26);
-  --color-surface: rgb(255 255 255 / 0.13);
+  --color-line: rgb(255 255 255 / 0.42);
+  --color-surface: rgb(255 255 255 / 0.15);
   --color-ink-4: rgb(255 255 255 / 0.42);
 }
 
