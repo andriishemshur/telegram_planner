@@ -66,18 +66,26 @@ but the 8 most recent are always kept. If a run fails you get a Telegram message
 The dump contains task/note content **as ciphertext** — it is only useful next to
 the encryption key (see **Data protection** below). Keep backing that key up too.
 
-**One-time setup** (already done in production; needed again only on a fresh account):
+**One-time setup** — *not done yet.* The code is deployed but dormant until these
+steps run (R2 needs enabling on the account, which asks for a card even on the
+free tier):
 
 ```
-# 1. Create the bucket
+# 1. Enable R2: dash.cloudflare.com → R2 → "Purchase R2" (free tier, card required)
+
+# 2. Create the bucket
 npx wrangler r2 bucket create planner-backups
 
-# 2. An API token the Worker uses to call the export API — needs "D1: Edit"
+# 3. Re-add the binding in wrangler.jsonc (it's commented out so prod can
+#    deploy without R2):
+#      "r2_buckets": [{ "binding": "BACKUPS", "bucket_name": "planner-backups" }],
+
+# 4. An API token the Worker uses to call the export API — needs "D1: Edit"
 #    on this account. Create at dash.cloudflare.com → My Profile → API Tokens,
 #    then:
 npx wrangler secret put CF_API_TOKEN
 
-# 3. (optional) where failure alerts go — your own Telegram numeric id
+# 5. (optional) where failure alerts go — your own Telegram numeric id
 npx wrangler secret put OWNER_TELEGRAM_ID
 
 npm run deploy

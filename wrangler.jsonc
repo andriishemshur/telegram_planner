@@ -12,9 +12,11 @@
       "migrations_dir": "migrations"
     }
   ],
-  "r2_buckets": [
-    { "binding": "BACKUPS", "bucket_name": "planner-backups" }
-  ],
+  // Weekly backup (src/cron/backup.ts) is dormant until R2 is enabled on the
+  // account and the bucket exists — wrangler refuses to deploy a binding for a
+  // missing bucket. Re-add this once `wrangler r2 bucket create planner-backups`
+  // succeeds; see the Backups section of README.md.
+  // "r2_buckets": [{ "binding": "BACKUPS", "bucket_name": "planner-backups" }],
   "assets": {
     "directory": "./web/dist",
     "binding": "ASSETS",
