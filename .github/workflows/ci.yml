@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # One lockfile at the root covers the `web` workspace too.
+      - run: npm ci
+
+      - name: Typecheck (server + scripts)
+        run: npm run typecheck
+
+      - name: Typecheck (web)
+        run: npm run typecheck --workspace web
+
+      # Test secrets are fixed values in vitest.config.ts; no real keys needed.
+      - name: Tests
+        run: npm test

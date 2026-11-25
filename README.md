@@ -1,5 +1,7 @@
 # Telegram Planner
 
+[![CI](https://github.com/andriishemshur/telegram_planner/actions/workflows/ci.yml/badge.svg)](https://github.com/andriishemshur/telegram_planner/actions/workflows/ci.yml)
+
 A personal planner that lives entirely inside Telegram: message **@lilplanner_bot** to
 capture a thought in two seconds, then open the Mini App (📋 button next to the message
 box) to turn inbox items into tasks and projects.
