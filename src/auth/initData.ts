@@ -31,7 +31,7 @@ function toHex(bytes: Uint8Array): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function timingSafeEqual(a: string, b: string): boolean {
+export function timingSafeEqual(a: string, b: string): boolean {
   const ab = encoder.encode(a);
   const bb = encoder.encode(b);
   if (ab.length !== bb.length) return false;

@@ -8,6 +8,7 @@ import { importEncryptionKey } from './lib/crypto';
 import { resolveLocale } from '../shared/i18n';
 import { bt } from './i18n/bot';
 import { authMiddleware, type AuthVars } from './auth/middleware';
+import { timingSafeEqual } from './auth/initData';
 import { meRoutes } from './api/me';
 import { homeRoutes } from './api/home';
 import { inboxRoutes } from './api/inbox';
@@ -51,7 +52,7 @@ app.get('/health', async (c) => {
 
 app.post('/telegram/webhook', async (c) => {
   const secret = c.req.header('X-Telegram-Bot-Api-Secret-Token');
-  if (!c.env.TELEGRAM_WEBHOOK_SECRET || secret !== c.env.TELEGRAM_WEBHOOK_SECRET) {
+  if (!c.env.TELEGRAM_WEBHOOK_SECRET || !timingSafeEqual(secret ?? '', c.env.TELEGRAM_WEBHOOK_SECRET)) {
     return c.json({ error: { code: 'forbidden', message: 'Bad secret token' } }, 401);
   }
   if (!c.env.BOT_TOKEN || !c.env.ENCRYPTION_KEY) {
